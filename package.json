@@ -1,0 +1,64 @@
+{
+  "name": "@local/dsh-git",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "A Git workspace tab for the DeepSeek Harness right sidebar: branch and sync state, changed files, staging, commits, rich diffs and previews.",
+  "license": "MIT",
+  "author": "yangxin9003",
+  "homepage": "https://github.com/yangxin9003/dsh-git#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/yangxin9003/dsh-git.git"
+  },
+  "bugs": {
+    "url": "https://github.com/yangxin9003/dsh-git/issues"
+  },
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "git",
+    "diff"
+  ],
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "README.md",
+    "README.en.md",
+    "LICENSE",
+    "docs"
+  ],
+  "scripts": {
+    "build": "node scripts/build-client.js",
+    "test": "node --test test/host.test.mjs test/client.test.mjs"
+  },
+  "engines": {
+    "dsh": "^0.3.0-rc.2"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-sidebar-right"
+      ]
+    }
+  },
+  "dependencies": {
+    "diff": "^9.0.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Git workspace",
+    "description": "Adds a Git workspace tab to the right sidebar: branch and sync state, staged and unstaged changes as a flat list or directory tree, stage/unstage, commit, fetch, pull, push, and split, inline or raw diffs with character-level highlights, a full-file toggle and previous/next difference navigation. A changed file can switch to a Markdown, common image or text preview, or open in DSH's file preview. Operations apply only to the current Session's workspace repository and run through local Git. Entry: right sidebar → Start page → Git workspace."
+  }
+}
