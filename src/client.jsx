@@ -9,7 +9,7 @@
  */
 import { installReact } from './client/react.js'
 import { apply, inject } from './client/apply.js'
-import { parseUnifiedDiff, splitDiffHunks, diffCharSegments } from './client/diff.js'
+import { parseUnifiedDiff, splitDiffHunks, diffCharSegments, buildDiffMinimap } from './client/diff.js'
 import { buildFileTree, collectFilesUnder, letterOf } from './client/file-tree.js'
 import { buildCommitGraph, flattenCommitFileRows, visibleIndexRange } from './client/timeline.js'
 import {
@@ -30,6 +30,7 @@ window.__ModuleLoader__.load({
         parseUnifiedDiff,
         splitDiffHunks,
         diffCharSegments,
+        buildDiffMinimap,
         buildFileTree,
         collectFilesUnder,
         buildCommitGraph,

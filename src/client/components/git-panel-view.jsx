@@ -1,7 +1,7 @@
 import { React } from '../react.js'
 import { baseName, dirName, extName, IMAGE_EXT, MD_EXT } from '../path-utils.js'
 import { letterOf } from '../file-tree.js'
-import { GitIcon, RefreshIcon, BackIcon, ChevronRightIcon, ChevronDownIcon, EyeIcon, FolderIcon, CheckIcon, WarningIcon, TrashIcon, CloseIcon, ArrowUpIcon, ArrowDownIcon, TagIcon } from './icons.jsx'
+import { GitIcon, RefreshIcon, BackIcon, ChevronRightIcon, ChevronDownIcon, EyeIcon, FolderIcon, CheckIcon, WarningIcon, TrashIcon, CloseIcon, ArrowUpIcon, ArrowDownIcon, TagIcon, SparklesIcon } from './icons.jsx'
 import { CommitGraph, LaneRails, VirtualList } from './timeline-view.jsx'
 import { StatusBadge, DiffView } from './diff-view.jsx'
 import { MarkdownView, CodePreview } from './file-preview.jsx'
@@ -9,7 +9,7 @@ import { FileRow, FileTree, ImagePreview } from './file-list.jsx'
 
 export function GitPanelView(model) {
   const {
-  status, IMAGE_EXT, MD_EXT, backToOverview, baseName, beginHorizontalResize, beginVerticalResize, bodyRef, branch, branchOpen, branchWrapRef, branches, busy, canDiscard, changeSetting, changesOpen, collapsed, commitMessage, commits, commitsError, commitsHasMore, commitsLoaded, commitsLoading, commitsLoadingMore, commitsMoreError, confirmDiscard, conflictFiles, detailMode, detailShare, detailTab, detailVersion, diff, diffError, diffScrollRef, dirName, doCommit, doDiscard, doFetch, doPull, doPush, ensureCommitFiles, extName, flash, folderFileAction, fullFile, horizontalSplitterKey, initializeRepo, jumpToChange, layout, letterOf, load, loadCommits, loadError, loadMoreCommits, newBranch, onCommitKeyDown, openBranchMenu, openCommitFile, openFile, openNativePreview, overviewScrollRef, preview, quickFileAction, refreshing, repo, selected, selectedEntry, sessionId, setChangesOpen, setCommitMessage, setConfirmDiscard, setDetailTab, setDetailVersion, setFlash, setNewBranch, setTimelineOpen, stageAll, stageSelected, stagedFiles, submitNewBranch, switchBranch, syntaxHighlight, t, timelineGutter, timelineOpen, timelineRows, timelineScrollRef, timelineShare, toggleCommit, toggleDir, toggleTimelineDir, totalChanged, unstageAll, unstagedFiles, verticalSplitterKey, workspaceRef
+  status, IMAGE_EXT, MD_EXT, backToOverview, baseName, beginHorizontalResize, beginVerticalResize, bodyRef, branch, branchOpen, branchWrapRef, branches, busy, canDiscard, changeSetting, changesOpen, collapsed, commitMessage, commits, commitsError, commitsHasMore, commitsLoaded, commitsLoading, commitsLoadingMore, commitsMoreError, confirmDiscard, conflictFiles, detailMode, detailShare, detailTab, detailVersion, diff, diffError, diffScrollRef, dirName, doCommit, doDiscard, doFetch, doPull, doPush, ensureCommitFiles, extName, flash, folderFileAction, fullFile, horizontalSplitterKey, initializeRepo, jumpToChange, layout, letterOf, load, loadCommits, loadError, loadMoreCommits, newBranch, onCommitKeyDown, openBranchMenu, openCommitFile, openFile, openNativePreview, overviewScrollRef, preview, quickFileAction, refreshing, repo, requestAiCommit, selected, selectedEntry, sessionId, setChangesOpen, setCommitMessage, setConfirmDiscard, setDetailTab, setDetailVersion, setFlash, setNewBranch, setTimelineOpen, stageAll, stageSelected, stagedFiles, submitNewBranch, switchBranch, syntaxHighlight, t, timelineGutter, timelineOpen, timelineRows, timelineScrollRef, timelineShare, toggleCommit, toggleDir, toggleTimelineDir, totalChanged, unstageAll, unstagedFiles, verticalSplitterKey, workspaceRef
   } = model
     const flashView = flash ? (
       <div className={`dg-flash dg-flash--${flash.kind}`} role={flash.kind === 'error' ? 'alert' : 'status'}>
@@ -332,6 +332,14 @@ export function GitPanelView(model) {
               <span className="dg-commit-hint">
                 {stagedFiles.length > 0 ? t('commitHintReady') : t('commitHintNone')}
               </span>
+              <button type="button" className="dg-btn dg-btn-ai"
+                disabled={!!busy || stagedFiles.length === 0}
+                title={t('aiCommitTitle')}
+                aria-label={t('aiCommitTitle')}
+                onClick={requestAiCommit}>
+                <SparklesIcon />
+                {busy === t('aiCommitBusy') ? t('aiCommitBusy') : t('aiCommitAction')}
+              </button>
               <button type="button" className="dg-btn dg-btn-primary"
                 disabled={!!busy || stagedFiles.length === 0 || !commitMessage.trim()}
                 onClick={doCommit}>{t('commitAction')}</button>

@@ -117,3 +117,59 @@ export function diffCharSegments(oldText, newText) {
   }
   return { left: mergeSegments(left), right: mergeSegments(right) }
 }
+
+/**
+ * Build change spans for the diff overview ruler. Start/end are measured in
+ * rendered rows (the view normalizes them to percentages) so the ruler follows
+ * the same top-to-bottom ordering as the scroll area. Adjacent rows of one
+ * kind are coalesced into a single block.
+ *
+ * @param {{ hunks: Array<any> }} parsed - parsed unified diff.
+ * @param {'split' | 'inline' | 'raw'} mode - diff presentation.
+ * @param {string} [rawText] - raw diff text; used for raw mode.
+ * @returns {{ total: number, marks: Array<{ start: number, end: number, kind: 'add' | 'del' | 'mixed' }> }}
+ */
+export function buildDiffMinimap(parsed, mode = 'split', rawText = '') {
+  const marks = []
+  let total = 0
+  const mark = (kind) => {
+    const last = marks[marks.length - 1]
+    if (last && last.end === total && last.kind === kind) last.end += 1
+    else marks.push({ start: total, end: total + 1, kind })
+  }
+
+  if (mode === 'raw') {
+    for (const line of String(rawText || '').split('\n')) {
+      if (line.startsWith('+') && !line.startsWith('+++')) mark('add')
+      else if (line.startsWith('-') && !line.startsWith('---')) mark('del')
+      total += 1
+    }
+    return { total, marks }
+  }
+
+  if (mode === 'inline') {
+    for (const hunk of parsed.hunks) {
+      total += 1 // hunk header row
+      for (const line of hunk.lines) {
+        if (line.kind === 'add') mark('add')
+        else if (line.kind === 'del') mark('del')
+        total += 1
+      }
+    }
+    return { total, marks }
+  }
+
+  total = 1 // sticky column header
+  for (const hunk of splitDiffHunks(parsed.hunks)) {
+    total += 1 // hunk header row
+    for (const row of hunk.rows) {
+      const add = (row.left && row.left.kind === 'add') || (row.right && row.right.kind === 'add')
+      const del = (row.left && row.left.kind === 'del') || (row.right && row.right.kind === 'del')
+      if (add && del) mark('mixed')
+      else if (add) mark('add')
+      else if (del) mark('del')
+      total += 1
+    }
+  }
+  return { total, marks }
+}

@@ -91,6 +91,7 @@ export const CSS = `
 .dg-btn:disabled { opacity: 0.42; cursor: default; }
 .dg-btn-primary { background: var(--dsw-alias-button-primary-fill, var(--dsw-alias-brand-primary)); color: var(--dsw-alias-label-primary-foreground, var(--dsw-alias-label-on-color, #fff)); }
 .dg-btn-primary:hover:not(:disabled) { background: var(--dsw-alias-button-primary-hover, var(--dsw-alias-brand-primary)); color: var(--dsw-alias-label-primary-foreground, var(--dsw-alias-label-on-color, #fff)); }
+.dg-btn-ai { border: 0.5px solid var(--dsw-alias-border-l1); color: var(--dsw-alias-label-primary); }
 .dg-btn-danger { color: var(--dsw-alias-state-error-primary); }
 .dg-btn-danger:hover:not(:disabled) { background: var(--dsw-alias-interactive-bg-hover-danger); color: var(--dsw-alias-state-error-primary); }
 .dg-textbtn {
@@ -276,7 +277,18 @@ export const CSS = `
 .dg-stat-del { color: var(--dsw-alias-state-error-primary); }
 .dg-confirm { display: flex; align-items: center; gap: 6px; padding: 5px 8px; border-radius: 6px; background: color-mix(in srgb, var(--dsw-alias-state-error-primary) 10%, transparent); color: var(--dsw-alias-state-error-primary); font-size: 12px; }
 
+.dg-diffarea { flex: 1 1 auto; min-height: 0; min-width: 0; display: flex; align-items: stretch; overflow: hidden; }
+.dg-diffarea > .dg-diffwrap { flex: 1 1 auto; min-width: 0; }
 .dg-diffwrap { flex: 1 1 auto; min-height: 0; overflow: auto; }
+.dg-minimap { flex: none; width: 18px; padding: 3px 3px 3px 0; display: flex; align-items: stretch; }
+.dg-minimap-track { position: relative; flex: 1 1 auto; width: 100%; min-width: 0; padding: 0; border: 0; border-radius: 4px; background: color-mix(in srgb, var(--dsw-alias-label-tertiary) 10%, transparent); cursor: pointer; overflow: hidden; }
+.dg-minimap-track:hover { background: color-mix(in srgb, var(--dsw-alias-label-tertiary) 17%, transparent); }
+.dg-minimap-track:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: -2px; }
+.dg-minimap-mark { position: absolute; left: 2px; right: 2px; min-height: 2px; border-radius: 1px; pointer-events: none; }
+.dg-minimap-add { background: var(--dsw-alias-file-diff-added-marker); }
+.dg-minimap-del { background: var(--dsw-alias-file-diff-deleted-marker); }
+.dg-minimap-mixed { background: linear-gradient(90deg, var(--dsw-alias-file-diff-deleted-marker) 0 50%, var(--dsw-alias-file-diff-added-marker) 50% 100%); }
+.dg-minimap-view { position: absolute; left: 0; right: 0; min-height: 5px; border: 1px solid color-mix(in srgb, var(--dsw-alias-label-primary) 32%, transparent); background: color-mix(in srgb, var(--dsw-alias-label-primary) 8%, transparent); border-radius: 4px; pointer-events: none; }
 .dg-hunk-header {
   padding: 3px 10px; background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-tertiary);
   font-family: var(--dg-mono); font-size: 11px; white-space: pre; overflow-x: auto;

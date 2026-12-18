@@ -112,3 +112,12 @@ export function TagIcon(props) {
     </SvgIcon>
   )
 }
+
+export function SparklesIcon(props) {
+  return (
+    <SvgIcon {...props}>
+      <path d="m7.3 2.2.9 2.4 2.4.9-2.4.9-.9 2.4-.9-2.4-2.4-.9 2.4-.9.9-2.4Z" />
+      <path d="m11.8 9.1.5 1.3 1.3.5-1.3.5-.5 1.3-.5-1.3-1.3-.5 1.3-.5.5-1.3Z" />
+    </SvgIcon>
+  )
+}

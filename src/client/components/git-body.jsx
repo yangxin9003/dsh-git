@@ -604,6 +604,20 @@ export function createGitBody(ctx, settingRefs, settingsForm) {
       })
     }
 
+    /** Send a commit instruction to the AI of this Git panel's session. */
+    function requestAiCommit() {
+      if (busyRef.current || stagedFiles.length === 0) return
+      const conversation = ctx.sessions && ctx.sessions.scope(sessionId)?.get('conversation')
+      if (!conversation || typeof conversation.send !== 'function') {
+        setFlash({ kind: 'error', text: t('aiCommitUnavailable') })
+        return
+      }
+      void runOperation(t('aiCommitBusy'), async () => {
+        await conversation.send(t('aiCommitPrompt', { count: stagedFiles.length }))
+        return { message: t('aiCommitSent') }
+      })
+    }
+
     function onCommitKeyDown(event) {
       if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
         event.preventDefault()
@@ -753,7 +767,7 @@ export function createGitBody(ctx, settingRefs, settingsForm) {
       fullFile, horizontalSplitterKey, initializeRepo, jumpToChange, layout, letterOf,
       load, loadCommits, loadError, loadMoreCommits, newBranch, onCommitKeyDown,
       openBranchMenu, openCommitFile, openFile, openNativePreview, overviewScrollRef, preview,
-      quickFileAction, refreshing, repo, selected, selectedEntry, sessionId,
+      quickFileAction, refreshing, repo, requestAiCommit, selected, selectedEntry, sessionId,
       setChangesOpen, setCommitMessage, setConfirmDiscard, setDetailTab, setDetailVersion, setFlash,
       setNewBranch, setTimelineOpen, stageAll, stageSelected, stagedFiles, submitNewBranch,
       switchBranch, syntaxHighlight, t, timelineGutter, timelineOpen, timelineRows,

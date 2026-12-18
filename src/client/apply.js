@@ -9,7 +9,7 @@ import { createGitBody } from './components/git-body.jsx'
 import { createGitView } from './components/git-view.jsx'
 import { createGitSettingsSection } from './components/settings-section.jsx'
 
-export const inject = ['slots', 'locale', 'sidebarRightTabs', 'sidebarRight', 'configForms']
+export const inject = ['slots', 'locale', 'sidebarRightTabs', 'sidebarRight', 'configForms', 'sessions']
 
 /**
  * Register the Git plugin's browser UI.
