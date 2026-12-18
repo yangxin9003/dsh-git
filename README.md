@@ -145,6 +145,7 @@ npm test
 | `test/host.test.mjs` | Host 测试：基于临时仓库的 Git 操作与 HTTP 路由。 |
 | `test/client.test.mjs` | Client 测试：diff 解析、字符级 diff、文件树构建等。 |
 | `docs/screenshots/` | 用演示仓库（example-notes）生成的界面截图。 |
+| `screenshots.json` | 提交给 dsh-market 的截图清单（仅使用演示仓库）。 |
 | `locale/*.json` | 插件市场的标题与描述。 |
 | `icon.svg` | 插件图标。 |
 

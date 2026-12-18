@@ -1,0 +1,10 @@
+{
+  "screenshots": [
+    "docs/screenshots/overview.webp",
+    "docs/screenshots/split-diff.webp",
+    "docs/screenshots/inline-highlight.webp",
+    "docs/screenshots/conflict-split.webp",
+    "docs/screenshots/markdown-preview.webp",
+    "docs/screenshots/image-preview.webp"
+  ]
+}

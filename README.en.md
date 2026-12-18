@@ -157,6 +157,7 @@ validated inside the repository boundary.
 | `test/host.test.mjs` | Host tests against temporary repositories and HTTP routes. |
 | `test/client.test.mjs` | Client tests for diff parsing, character diff, tree building and more. |
 | `docs/screenshots/` | Screenshots captured from the example-notes demo workspace. |
+| `screenshots.json` | Screenshot list for dsh-market (demo data only). |
 | `locale/*.json` | Marketplace title and description. |
 | `icon.svg` | Bundle icon. |
 
