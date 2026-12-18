@@ -3,6 +3,7 @@ import { NS } from '../constants.js'
 import { baseName, dirName, extName, IMAGE_EXT, MD_EXT, clampShare, readShare } from '../path-utils.js'
 import { letterOf } from '../file-tree.js'
 import { TIMELINE_PAGE_SIZE, TL_LANE_WIDTH, buildCommitGraph, buildTimelineLaneCount, buildTimelineRows } from '../timeline.js'
+import { resolveAiCommitPrompt } from '../ai-commit.js'
 import { GitPanelView } from './git-panel-view.jsx'
 
 export function createGitBody(ctx, settingRefs, settingsForm) {
@@ -613,7 +614,12 @@ export function createGitBody(ctx, settingRefs, settingsForm) {
         return
       }
       void runOperation(t('aiCommitBusy'), async () => {
-        await conversation.send(t('aiCommitPrompt', { count: stagedFiles.length }))
+        const prompt = resolveAiCommitPrompt(
+          settingRefs.aiCommitPrompt.get(),
+          t('aiCommitPrompt'),
+          stagedFiles.length,
+        )
+        await conversation.send(prompt)
         return { message: t('aiCommitSent') }
       })
     }

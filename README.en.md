@@ -89,6 +89,9 @@ changes no DSH core code.
   of context around each change; the choice is remembered.
 - **↑ / ↓** jump to the previous / next block of changed lines, wrapping at the
   ends. Works in Split and Inline modes.
+- A **diff minimap** on the right marks added and deleted blocks by line
+  position, shows the current viewport, and jumps to that position on click.
+  It is present in Split, Inline and Raw views.
 - **Merge conflicts** are compared as a regular diff between the current branch
   stage (`:2:`) and the incoming stage (`:3:`), with a note above it. The raw
   `--cc` output remains available under **Raw**.
@@ -112,6 +115,10 @@ changes no DSH core code.
 
 - Enter a message under the list and commit the staged changes, or press
   `⌘/Ctrl + Enter`.
+- The **AI commit** button beside Commit sends an instruction to the AI in the
+  current session: it reviews the staged diff, writes a proper commit message and
+  commits only what is staged. It leaves the composer draft untouched and does
+  not push. Customize the instruction in the AI commit prompt setting.
 - An unstaged change can be discarded after an inline confirmation. Tracked files
   are restored from the index; untracked files are removed. This cannot be undone.
 - While the panel is visible its file list and status auto-refresh every 7 seconds
@@ -130,6 +137,7 @@ Open **Settings → Git workspace** to adjust:
 | Syntax highlighting | On | Color diffs, file previews and Markdown code fences by language. |
 | Default file list layout | Tree | Tree / Flat. |
 | Auto refresh | On | Refresh repository status every 7 seconds while the panel is visible. |
+| AI commit prompt | Built-in default | Instruction sent to the current session AI on AI commit. Supports the `{count}` placeholder (staged files); leave empty for the built-in prompt. |
 
 These preferences live in DSH user settings and reach the browser through the Host
 `Config` volatile fields; changes apply immediately without restarting the plugin.

@@ -37,6 +37,8 @@ export const Config = z.object({
   defaultLayout: z.union([z.const('tree'), z.const('flat')]).default('tree').volatile(),
   syntaxHighlight: z.boolean().default(true).volatile(),
   autoRefresh: z.boolean().default(true).volatile(),
+  /** Custom instruction for AI commit; empty uses the localized built-in prompt. */
+  aiCommitPrompt: z.string().max(20000).default('').volatile(),
 })
 
 const MAX_BODY_BYTES = 1024 * 1024

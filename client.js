@@ -15590,7 +15590,8 @@
     defaultDiffMode: "split",
     defaultLayout: "tree",
     syntaxHighlight: true,
-    autoRefresh: true
+    autoRefresh: true,
+    aiCommitPrompt: ""
   });
 
   // src/client/settings.js
@@ -15662,6 +15663,12 @@
 .dg-settings-switch:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 2px; }
 .dg-settings-note { margin: 0; font-size: 13px; color: var(--dsw-alias-label-tertiary); line-height: 20px; }
 .dg-settings-error { margin: 0; font-size: 13px; color: var(--dsw-alias-state-error-primary); line-height: 20px; }
+.dg-settings-row--prompt { flex-direction: column; align-items: stretch; gap: 8px; }
+.dg-settings-textarea { display: block; width: 100%; min-height: 140px; padding: 8px 10px; resize: vertical; border: 0.5px solid var(--dsw-alias-border-l2); border-radius: 6px; background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace; font-size: 12px; line-height: 1.5; outline: none; }
+.dg-settings-textarea::placeholder { color: var(--dsw-alias-label-tertiary); opacity: 0.78; }
+.dg-settings-textarea:focus { border-color: var(--dsw-alias-brand-primary); }
+.dg-settings-textarea:disabled { opacity: 0.55; cursor: default; }
+.dg-settings-promptactions { display: flex; justify-content: flex-end; align-items: center; gap: 8px; }
 .dg-root {
   --dg-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace;
   display: flex;
@@ -15729,6 +15736,7 @@
 .dg-btn:disabled { opacity: 0.42; cursor: default; }
 .dg-btn-primary { background: var(--dsw-alias-button-primary-fill, var(--dsw-alias-brand-primary)); color: var(--dsw-alias-label-primary-foreground, var(--dsw-alias-label-on-color, #fff)); }
 .dg-btn-primary:hover:not(:disabled) { background: var(--dsw-alias-button-primary-hover, var(--dsw-alias-brand-primary)); color: var(--dsw-alias-label-primary-foreground, var(--dsw-alias-label-on-color, #fff)); }
+.dg-btn-ai { border: 0.5px solid var(--dsw-alias-border-l1); color: var(--dsw-alias-label-primary); }
 .dg-btn-danger { color: var(--dsw-alias-state-error-primary); }
 .dg-btn-danger:hover:not(:disabled) { background: var(--dsw-alias-interactive-bg-hover-danger); color: var(--dsw-alias-state-error-primary); }
 .dg-textbtn {
@@ -15914,7 +15922,18 @@
 .dg-stat-del { color: var(--dsw-alias-state-error-primary); }
 .dg-confirm { display: flex; align-items: center; gap: 6px; padding: 5px 8px; border-radius: 6px; background: color-mix(in srgb, var(--dsw-alias-state-error-primary) 10%, transparent); color: var(--dsw-alias-state-error-primary); font-size: 12px; }
 
+.dg-diffarea { flex: 1 1 auto; min-height: 0; min-width: 0; display: flex; align-items: stretch; overflow: hidden; }
+.dg-diffarea > .dg-diffwrap { flex: 1 1 auto; min-width: 0; }
 .dg-diffwrap { flex: 1 1 auto; min-height: 0; overflow: auto; }
+.dg-minimap { flex: none; width: 18px; padding: 3px 3px 3px 0; display: flex; align-items: stretch; }
+.dg-minimap-track { position: relative; flex: 1 1 auto; width: 100%; min-width: 0; padding: 0; border: 0; border-radius: 4px; background: color-mix(in srgb, var(--dsw-alias-label-tertiary) 10%, transparent); cursor: pointer; overflow: hidden; }
+.dg-minimap-track:hover { background: color-mix(in srgb, var(--dsw-alias-label-tertiary) 17%, transparent); }
+.dg-minimap-track:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: -2px; }
+.dg-minimap-mark { position: absolute; left: 2px; right: 2px; min-height: 2px; border-radius: 1px; pointer-events: none; }
+.dg-minimap-add { background: var(--dsw-alias-file-diff-added-marker); }
+.dg-minimap-del { background: var(--dsw-alias-file-diff-deleted-marker); }
+.dg-minimap-mixed { background: linear-gradient(90deg, var(--dsw-alias-file-diff-deleted-marker) 0 50%, var(--dsw-alias-file-diff-added-marker) 50% 100%); }
+.dg-minimap-view { position: absolute; left: 0; right: 0; min-height: 5px; border: 1px solid color-mix(in srgb, var(--dsw-alias-label-primary) 32%, transparent); background: color-mix(in srgb, var(--dsw-alias-label-primary) 8%, transparent); border-radius: 4px; pointer-events: none; }
 .dg-hunk-header {
   padding: 3px 10px; background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-tertiary);
   font-family: var(--dg-mono); font-size: 11px; white-space: pre; overflow-x: auto;
@@ -16072,6 +16091,12 @@
     commitAction: "\u63D0\u4EA4",
     commitBusy: "\u6B63\u5728\u63D0\u4EA4\u2026",
     commitDone: "\u5DF2\u63D0\u4EA4",
+    aiCommitAction: "AI \u63D0\u4EA4",
+    aiCommitTitle: "\u8BA9 AI \u68C0\u67E5\u5DF2\u6682\u5B58\u6539\u52A8\uFF0C\u751F\u6210\u89C4\u8303\u63D0\u4EA4\u4FE1\u606F\u5E76\u63D0\u4EA4",
+    aiCommitBusy: "\u6B63\u5728\u53D1\u9001\u7ED9 AI\u2026",
+    aiCommitSent: "\u5DF2\u53D1\u9001\u7ED9 AI\uFF0C\u7B49\u5F85\u5B83\u63D0\u4EA4\u5F53\u524D\u5DF2\u6682\u5B58\u7684\u5185\u5BB9\u3002",
+    aiCommitUnavailable: "\u5F53\u524D\u4F1A\u8BDD\u6682\u65F6\u65E0\u6CD5\u63A5\u6536\u6D88\u606F\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5\u3002",
+    aiCommitPrompt: "\u8BF7\u5904\u7406\u5F53\u524D Git \u4ED3\u5E93\u7684\u63D0\u4EA4\uFF1A\u53EA\u4E3A\u5F53\u524D\u5DF2\u6682\u5B58\uFF08staged\uFF0C\u5171 {count} \u4E2A\u6587\u4EF6\uFF09\u7684\u6539\u52A8\u6267\u884C\u4E00\u6B21 commit\uFF0C\u5E76\u751F\u6210\u89C4\u8303\u7684\u63D0\u4EA4\u4FE1\u606F\u3002\n\n- \u5148\u67E5\u770B `git diff --cached --stat` \u548C `git diff --cached`\uFF0C\u786E\u8BA4\u6682\u5B58\u5185\u5BB9\u3002\n- \u63D0\u4EA4\u6807\u9898\u9075\u5FAA Conventional Commits\uFF08\u5982 feat:\u3001fix:\u3001refactor:\u3001docs:\u3001test:\u3001chore:\uFF09\uFF0C\u7B80\u6D01\u51C6\u786E\u5730\u6982\u62EC\u6539\u52A8\uFF0C\u5E76\u53C2\u8003\u4ED3\u5E93\u6700\u8FD1\u7684\u63D0\u4EA4\u98CE\u683C\uFF1B\u5FC5\u8981\u65F6\u5728\u6B63\u6587\u8BF4\u660E\u52A8\u673A\u4E0E\u5F71\u54CD\u3002\n- \u6267\u884C `git commit`\uFF0C\u4E0D\u8981\u4F7F\u7528 `git commit -a`\uFF0C\u4E0D\u8981\u6539\u52A8\u3001\u6682\u5B58\u6216\u63D0\u4EA4\u672A\u6682\u5B58\u7684\u5185\u5BB9\u3002\n- \u5982\u679C\u6682\u5B58\u533A\u4E3A\u7A7A\uFF0C\u4E0D\u8981\u521B\u5EFA\u7A7A\u63D0\u4EA4\uFF0C\u76F4\u63A5\u8BF4\u660E\u3002\n- \u4E0D\u8981 push\u3002\u5B8C\u6210\u540E\u62A5\u544A commit hash \u548C\u63D0\u4EA4\u4FE1\u606F\u3002",
     commitHintReady: "\u5DF2\u6682\u5B58\u66F4\u6539\uFF0C\u53EF\u4EE5\u63D0\u4EA4",
     commitHintNone: "\u8BF7\u5148\u6682\u5B58\u8981\u63D0\u4EA4\u7684\u6587\u4EF6",
     recent: "\u6700\u8FD1\u63D0\u4EA4",
@@ -16110,6 +16135,7 @@
     diffNavigation: "\u5DEE\u5F02\u5BFC\u822A",
     previousDiff: "\u4E0A\u4E00\u4E2A\u5DEE\u5F02",
     nextDiff: "\u4E0B\u4E00\u4E2A\u5DEE\u5F02",
+    diffMinimap: "\u5DEE\u5F02\u5C0F\u5730\u56FE",
     fullFile: "\u5B8C\u6574\u6587\u4EF6",
     fullFileHint: "\u663E\u793A\u6574\u4E2A\u6587\u4EF6\uFF0C\u800C\u4E0D\u53EA\u662F\u6539\u52A8\u9644\u8FD1\u7684\u7247\u6BB5",
     errorAuthHeading: "\u8FDC\u7A0B\u4ED3\u5E93\u8BA4\u8BC1\u5931\u8D25",
@@ -16126,7 +16152,7 @@
     previewNative: "DSH \u9884\u89C8",
     previewOpenNative: "\u7528 DSH \u9884\u89C8\u6253\u5F00",
     settingsTitle: "Git \u5DE5\u4F5C\u533A",
-    settingsIntro: "\u63A7\u5236 Git \u5DE5\u4F5C\u533A\u7684\u5165\u53E3\u3001\u9ED8\u8BA4\u663E\u793A\u65B9\u5F0F\u548C\u5237\u65B0\u884C\u4E3A\u3002\u8FD9\u4E9B\u504F\u597D\u4F1A\u540C\u6B65\u5230\u5F53\u524D DeepSeek Harness \u7528\u6237\u8BBE\u7F6E\u3002",
+    settingsIntro: "\u63A7\u5236 Git \u5DE5\u4F5C\u533A\u7684\u5165\u53E3\u3001\u9ED8\u8BA4\u663E\u793A\u65B9\u5F0F\u3001AI \u63D0\u4EA4\u63D0\u793A\u8BCD\u548C\u5237\u65B0\u884C\u4E3A\u3002\u8FD9\u4E9B\u504F\u597D\u4F1A\u540C\u6B65\u5230\u5F53\u524D DeepSeek Harness \u7528\u6237\u8BBE\u7F6E\u3002",
     settingsGroupEntry: "\u5165\u53E3",
     settingsGroupDisplay: "\u663E\u793A",
     settingsGroupBehavior: "\u884C\u4E3A",
@@ -16144,6 +16170,12 @@
     settingLayoutHint: "\u6811\u5F62\u6309\u76EE\u5F55\u5206\u7EC4\uFF0C\u5E73\u94FA\u6309\u5B8C\u6574\u8DEF\u5F84\u76F4\u63A5\u5217\u51FA\u6587\u4EF6\u3002",
     settingAutoRefresh: "\u81EA\u52A8\u5237\u65B0",
     settingAutoRefreshHint: "Git \u9762\u677F\u53EF\u89C1\u65F6\u6BCF 7 \u79D2\u5237\u65B0\u4E00\u6B21\u4ED3\u5E93\u72B6\u6001\u3002",
+    settingsGroupAiCommit: "AI \u63D0\u4EA4",
+    settingAiCommitPrompt: "AI \u63D0\u4EA4\u63D0\u793A\u8BCD",
+    settingAiCommitPromptHint: "\u70B9\u51FB\u300CAI \u63D0\u4EA4\u300D\u65F6\u53D1\u9001\u7ED9\u5F53\u524D\u4F1A\u8BDD AI \u7684\u6307\u4EE4\u3002\u652F\u6301 {count} \u5360\u4F4D\u7B26\uFF08\u5F53\u524D\u5DF2\u6682\u5B58\u6587\u4EF6\u6570\uFF09\uFF1B\u7559\u7A7A\u4F7F\u7528\u5185\u7F6E\u9ED8\u8BA4\u63D0\u793A\u8BCD\u3002",
+    aiCommitPromptSave: "\u4FDD\u5B58\u63D0\u793A\u8BCD",
+    aiCommitPromptSaving: "\u6B63\u5728\u4FDD\u5B58\u2026",
+    aiCommitPromptReset: "\u6062\u590D\u9ED8\u8BA4",
     settingsLoading: "\u6B63\u5728\u8BFB\u53D6\u8BBE\u7F6E\u2026",
     settingsUnavailable: "\u5F53\u524D\u65E0\u6CD5\u8BFB\u53D6\u8BE5\u63D2\u4EF6\u7684\u8BBE\u7F6E\u3002",
     settingsReadOnly: "\u5F53\u524D\u65E0\u6CD5\u5199\u5165\u8BBE\u7F6E\u3002",
@@ -16215,6 +16247,12 @@
     commitAction: "Commit",
     commitBusy: "Committing\u2026",
     commitDone: "Committed",
+    aiCommitAction: "AI commit",
+    aiCommitTitle: "Ask the AI to review staged changes, write a proper commit message and commit them",
+    aiCommitBusy: "Sending to AI\u2026",
+    aiCommitSent: "Sent to the AI \u2014 it will commit the currently staged changes.",
+    aiCommitUnavailable: "This session cannot receive a message right now. Try again in a moment.",
+    aiCommitPrompt: "Commit the changes that are currently staged in this Git repository (staged at the time this message was sent: {count} files), and write a proper commit message.\n\n- First inspect `git diff --cached --stat` and `git diff --cached`.\n- Use a concise Conventional Commits title (e.g. feat:, fix:, refactor:, docs:, test:, chore:) that accurately summarizes the change, following the recent commit style of the repository; add a body when it helps explain motivation or impact.\n- Run `git commit`. Do not use `git commit -a`, and do not modify, stage or commit unstaged changes.\n- If nothing is staged, do not create an empty commit; just say so.\n- Do not push. Report the commit hash and message when done.",
     commitHintReady: "Staged changes are ready to commit",
     commitHintNone: "Stage files to commit first",
     recent: "Recent commits",
@@ -16253,6 +16291,7 @@
     diffNavigation: "Diff navigation",
     previousDiff: "Previous difference",
     nextDiff: "Next difference",
+    diffMinimap: "Diff minimap",
     fullFile: "Full file",
     fullFileHint: "Show the whole file instead of only hunks around changes",
     errorAuthHeading: "Remote authentication failed",
@@ -16269,7 +16308,7 @@
     previewNative: "DSH preview",
     previewOpenNative: "Open with DSH preview",
     settingsTitle: "Git workspace",
-    settingsIntro: "Control the Git workspace entry points, default display and refresh behavior. These preferences are shared with the current DeepSeek Harness user settings.",
+    settingsIntro: "Control the Git workspace entry points, default display, AI commit prompt and refresh behavior. These preferences are shared with the current DeepSeek Harness user settings.",
     settingsGroupEntry: "Entry points",
     settingsGroupDisplay: "Display",
     settingsGroupBehavior: "Behavior",
@@ -16287,6 +16326,12 @@
     settingLayoutHint: "Tree groups files by directory; Flat lists full paths.",
     settingAutoRefresh: "Auto refresh",
     settingAutoRefreshHint: "Refresh repository status every 7 seconds while the Git panel is visible.",
+    settingsGroupAiCommit: "AI commit",
+    settingAiCommitPrompt: "AI commit prompt",
+    settingAiCommitPromptHint: "Instruction sent to the current session AI when AI commit is clicked. Supports the {count} placeholder (currently staged files); leave empty to use the built-in default prompt.",
+    aiCommitPromptSave: "Save prompt",
+    aiCommitPromptSaving: "Saving\u2026",
+    aiCommitPromptReset: "Reset to default",
     settingsLoading: "Reading settings\u2026",
     settingsUnavailable: "The settings for this plugin are not available right now.",
     settingsReadOnly: "Settings cannot be written right now.",
@@ -16360,6 +16405,9 @@
   }
   function TagIcon(props) {
     return /* @__PURE__ */ React.createElement(SvgIcon, { ...props }, /* @__PURE__ */ React.createElement("path", { d: "M2.4 2.6v4l6.8 6.8a1 1 0 0 0 1.4 0l2.6-2.6a1 1 0 0 0 0-1.4L6.4 2.6Z" }), /* @__PURE__ */ React.createElement("circle", { cx: "5.2", cy: "5.2", r: ".8", fill: "currentColor", stroke: "none" }));
+  }
+  function SparklesIcon(props) {
+    return /* @__PURE__ */ React.createElement(SvgIcon, { ...props }, /* @__PURE__ */ React.createElement("path", { d: "m7.3 2.2.9 2.4 2.4.9-2.4.9-.9 2.4-.9-2.4-2.4-.9 2.4-.9.9-2.4Z" }), /* @__PURE__ */ React.createElement("path", { d: "m11.8 9.1.5 1.3 1.3.5-1.3.5-.5 1.3-.5-1.3-1.3-.5 1.3-.5.5-1.3Z" }));
   }
 
   // src/client/path-utils.js
@@ -16657,6 +16705,12 @@
       rows.push({ kind: "more", key: "timeline:more", height: TL_MORE_HEIGHT });
     }
     return rows;
+  }
+
+  // src/client/ai-commit.js
+  function resolveAiCommitPrompt(customPrompt, fallbackPrompt, count) {
+    const custom = typeof customPrompt === "string" ? customPrompt.trim() : "";
+    return (custom || fallbackPrompt).replace(/\{count\}/g, String(count));
   }
 
   // src/client/components/timeline-view.jsx
@@ -17146,6 +17200,47 @@
       }
     }
     return { left: mergeSegments(left), right: mergeSegments(right) };
+  }
+  function buildDiffMinimap(parsed, mode = "split", rawText = "") {
+    const marks = [];
+    let total = 0;
+    const mark = (kind) => {
+      const last = marks[marks.length - 1];
+      if (last && last.end === total && last.kind === kind) last.end += 1;
+      else marks.push({ start: total, end: total + 1, kind });
+    };
+    if (mode === "raw") {
+      for (const line of String(rawText || "").split("\n")) {
+        if (line.startsWith("+") && !line.startsWith("+++")) mark("add");
+        else if (line.startsWith("-") && !line.startsWith("---")) mark("del");
+        total += 1;
+      }
+      return { total, marks };
+    }
+    if (mode === "inline") {
+      for (const hunk of parsed.hunks) {
+        total += 1;
+        for (const line of hunk.lines) {
+          if (line.kind === "add") mark("add");
+          else if (line.kind === "del") mark("del");
+          total += 1;
+        }
+      }
+      return { total, marks };
+    }
+    total = 1;
+    for (const hunk of splitDiffHunks(parsed.hunks)) {
+      total += 1;
+      for (const row of hunk.rows) {
+        const add = row.left && row.left.kind === "add" || row.right && row.right.kind === "add";
+        const del = row.left && row.left.kind === "del" || row.right && row.right.kind === "del";
+        if (add && del) mark("mixed");
+        else if (add) mark("add");
+        else if (del) mark("del");
+        total += 1;
+      }
+    }
+    return { total, marks };
   }
 
   // node_modules/highlight.js/es/common.js
@@ -17723,6 +17818,73 @@
     const kindClass = cell.kind === "add" ? "dg-add" : cell.kind === "del" ? "dg-del" : "";
     return /* @__PURE__ */ React.createElement("div", { className: `dg-side ${kindClass}` }, /* @__PURE__ */ React.createElement("span", { className: "dg-gutter" }, side === "left" ? cell.oldNo : cell.newNo), /* @__PURE__ */ React.createElement("code", { className: "dg-code" }, /* @__PURE__ */ React.createElement(SegmentedText, { text: cell.text, segments, syntax, kind: cell.kind })));
   }
+  function DiffMinimap({ scrollRef, marks, total, t }) {
+    const [view, setView] = React.useState({ top: 0, size: 100 });
+    React.useEffect(() => {
+      const el = scrollRef && scrollRef.current;
+      if (!el) return void 0;
+      let frame = 0;
+      const update = () => {
+        frame = 0;
+        const scrollHeight = Math.max(1, el.scrollHeight);
+        const size = Math.min(100, Math.max(0, el.clientHeight / scrollHeight * 100));
+        const top = Math.min(100, Math.max(0, el.scrollTop / scrollHeight * 100));
+        setView((previous) => Math.abs(previous.top - top) < 0.05 && Math.abs(previous.size - size) < 0.05 ? previous : { top, size });
+      };
+      const schedule = () => {
+        if (frame) return;
+        frame = requestAnimationFrame(update);
+      };
+      update();
+      el.addEventListener("scroll", schedule, { passive: true });
+      const observer = typeof ResizeObserver === "undefined" ? void 0 : new ResizeObserver(schedule);
+      if (observer) observer.observe(el);
+      return () => {
+        el.removeEventListener("scroll", schedule);
+        if (frame) cancelAnimationFrame(frame);
+        if (observer) observer.disconnect();
+      };
+    }, [scrollRef, marks]);
+    const jump = (event) => {
+      const el = scrollRef && scrollRef.current;
+      if (!el || event.currentTarget.getBoundingClientRect().height <= 0) return;
+      const rect = event.currentTarget.getBoundingClientRect();
+      const ratio = Math.min(1, Math.max(0, (event.clientY - rect.top) / rect.height));
+      const max = Math.max(0, el.scrollHeight - el.clientHeight);
+      el.scrollTop = Math.max(0, Math.min(max, Math.round(ratio * el.scrollHeight - el.clientHeight / 2)));
+    };
+    const denominator = Math.max(1, total);
+    return /* @__PURE__ */ React.createElement("div", { className: "dg-minimap", "data-diff-minimap": "" }, /* @__PURE__ */ React.createElement(
+      "button",
+      {
+        type: "button",
+        className: "dg-minimap-track",
+        "aria-label": t("diffMinimap"),
+        title: t("diffMinimap"),
+        onClick: jump
+      },
+      marks.map((mark, index) => /* @__PURE__ */ React.createElement(
+        "span",
+        {
+          key: `${mark.start}-${index}`,
+          "aria-hidden": "true",
+          className: `dg-minimap-mark dg-minimap-${mark.kind}`,
+          style: {
+            top: `${mark.start / denominator * 100}%`,
+            height: `${Math.max(0.4, (mark.end - mark.start) / denominator * 100)}%`
+          }
+        }
+      )),
+      /* @__PURE__ */ React.createElement(
+        "span",
+        {
+          "aria-hidden": "true",
+          className: "dg-minimap-view",
+          style: { top: `${view.top}%`, height: `${view.size}%` }
+        }
+      )
+    ));
+  }
   function DiffView({ diff, mode, staged, t, scrollRef, commitMode, path, syntax = true }) {
     const parsed = React.useMemo(() => parseUnifiedDiff(diff.text), [diff.text]);
     const split = React.useMemo(() => splitDiffHunks(parsed.hunks), [parsed]);
@@ -17772,6 +17934,10 @@
       });
       return starts;
     }, [split]);
+    const minimap = React.useMemo(
+      () => buildDiffMinimap(parsed, mode === "raw" ? "raw" : mode, rawText),
+      [parsed, mode, rawText]
+    );
     if (diff.binary) {
       return /* @__PURE__ */ React.createElement(React.Fragment, null, banner, /* @__PURE__ */ React.createElement("div", { className: "dg-empty dg-empty-inline" }, /* @__PURE__ */ React.createElement(WarningIcon, { className: "dg-empty-icon" }), /* @__PURE__ */ React.createElement("div", null, t("diffBinary"))));
     }
@@ -17779,10 +17945,10 @@
       return /* @__PURE__ */ React.createElement("div", { className: "dg-empty dg-empty-inline" }, /* @__PURE__ */ React.createElement("div", null, t("diffEmpty")));
     }
     if (mode === "raw" || parsed.hunks.length === 0) {
-      return /* @__PURE__ */ React.createElement(React.Fragment, null, banner, /* @__PURE__ */ React.createElement("div", { className: "dg-diffwrap", "data-diff-mode": "raw" }, parsed.combined && !conflict ? /* @__PURE__ */ React.createElement("div", { className: "dg-conflict-note" }, t("diffCombined")) : null, /* @__PURE__ */ React.createElement("pre", { className: "dg-raw" }, rawText), diff.truncated ? /* @__PURE__ */ React.createElement("div", { className: "dg-truncated" }, t("diffTruncated")) : null));
+      return /* @__PURE__ */ React.createElement(React.Fragment, null, banner, /* @__PURE__ */ React.createElement("div", { className: "dg-diffarea" }, /* @__PURE__ */ React.createElement("div", { className: "dg-diffwrap", "data-diff-mode": "raw", ref: scrollRef }, parsed.combined && !conflict ? /* @__PURE__ */ React.createElement("div", { className: "dg-conflict-note" }, t("diffCombined")) : null, /* @__PURE__ */ React.createElement("pre", { className: "dg-raw" }, rawText), diff.truncated ? /* @__PURE__ */ React.createElement("div", { className: "dg-truncated" }, t("diffTruncated")) : null), /* @__PURE__ */ React.createElement(DiffMinimap, { scrollRef, marks: minimap.marks, total: minimap.total, t })));
     }
     if (mode === "inline") {
-      return /* @__PURE__ */ React.createElement(React.Fragment, null, banner, /* @__PURE__ */ React.createElement("div", { className: "dg-diffwrap", "data-diff-mode": "inline", "data-diff-conflict": conflict ? "true" : void 0, ref: scrollRef }, /* @__PURE__ */ React.createElement("div", { className: "dg-inline" }, parsed.hunks.map((hunk, hunkIndex) => /* @__PURE__ */ React.createElement(React.Fragment, { key: hunkIndex }, /* @__PURE__ */ React.createElement("div", { className: "dg-hunk-header" }, hunk.header), hunk.lines.map((line, lineIndex) => /* @__PURE__ */ React.createElement(
+      return /* @__PURE__ */ React.createElement(React.Fragment, null, banner, /* @__PURE__ */ React.createElement("div", { className: "dg-diffarea" }, /* @__PURE__ */ React.createElement("div", { className: "dg-diffwrap", "data-diff-mode": "inline", "data-diff-conflict": conflict ? "true" : void 0, ref: scrollRef }, /* @__PURE__ */ React.createElement("div", { className: "dg-inline" }, parsed.hunks.map((hunk, hunkIndex) => /* @__PURE__ */ React.createElement(React.Fragment, { key: hunkIndex }, /* @__PURE__ */ React.createElement("div", { className: "dg-hunk-header" }, hunk.header), hunk.lines.map((line, lineIndex) => /* @__PURE__ */ React.createElement(
         "div",
         {
           key: `${hunkIndex}-${lineIndex}`,
@@ -17801,11 +17967,11 @@
             kind: line.kind
           }
         ))
-      ))))), diff.truncated ? /* @__PURE__ */ React.createElement("div", { className: "dg-truncated" }, t("diffTruncated")) : null));
+      ))))), diff.truncated ? /* @__PURE__ */ React.createElement("div", { className: "dg-truncated" }, t("diffTruncated")) : null), /* @__PURE__ */ React.createElement(DiffMinimap, { scrollRef, marks: minimap.marks, total: minimap.total, t })));
     }
     const oldLabel = conflict ? t("diffOurs") : commitMode ? t("diffCommitOld") : staged ? t("diffStagedOld") : t("diffWorktreeOld");
     const newLabel = conflict ? t("diffTheirs") : commitMode ? t("diffCommitNew") : staged ? t("diffStagedNew") : t("diffWorktreeNew");
-    return /* @__PURE__ */ React.createElement(React.Fragment, null, banner, /* @__PURE__ */ React.createElement("div", { className: "dg-diffwrap", "data-diff-mode": "split", "data-diff-conflict": conflict ? "true" : void 0, ref: scrollRef }, /* @__PURE__ */ React.createElement("div", { className: "dg-split" }, /* @__PURE__ */ React.createElement("div", { className: "dg-split-head" }, /* @__PURE__ */ React.createElement("span", null, oldLabel), /* @__PURE__ */ React.createElement("span", null, newLabel)), split.map((hunk, hunkIndex) => /* @__PURE__ */ React.createElement(React.Fragment, { key: hunkIndex }, /* @__PURE__ */ React.createElement("div", { className: "dg-hunk-header" }, hunk.header), hunk.rows.map((row, rowIndex) => /* @__PURE__ */ React.createElement(
+    return /* @__PURE__ */ React.createElement(React.Fragment, null, banner, /* @__PURE__ */ React.createElement("div", { className: "dg-diffarea" }, /* @__PURE__ */ React.createElement("div", { className: "dg-diffwrap", "data-diff-mode": "split", "data-diff-conflict": conflict ? "true" : void 0, ref: scrollRef }, /* @__PURE__ */ React.createElement("div", { className: "dg-split" }, /* @__PURE__ */ React.createElement("div", { className: "dg-split-head" }, /* @__PURE__ */ React.createElement("span", null, oldLabel), /* @__PURE__ */ React.createElement("span", null, newLabel)), split.map((hunk, hunkIndex) => /* @__PURE__ */ React.createElement(React.Fragment, { key: hunkIndex }, /* @__PURE__ */ React.createElement("div", { className: "dg-hunk-header" }, hunk.header), hunk.rows.map((row, rowIndex) => /* @__PURE__ */ React.createElement(
       "div",
       {
         key: `${hunkIndex}-${rowIndex}`,
@@ -17830,7 +17996,7 @@
           syntax: syntaxMarks && row.right ? syntaxMarks.get(row.right) : void 0
         }
       )
-    ))))), diff.truncated ? /* @__PURE__ */ React.createElement("div", { className: "dg-truncated" }, t("diffTruncated")) : null));
+    ))))), diff.truncated ? /* @__PURE__ */ React.createElement("div", { className: "dg-truncated" }, t("diffTruncated")) : null), /* @__PURE__ */ React.createElement(DiffMinimap, { scrollRef, marks: minimap.marks, total: minimap.total, t })));
   }
 
   // src/client/markdown.jsx
@@ -18208,6 +18374,7 @@
       quickFileAction,
       refreshing,
       repo,
+      requestAiCommit,
       selected,
       selectedEntry,
       sessionId,
@@ -18513,6 +18680,18 @@
           "aria-label": t("commitPlaceholder")
         }
       ), /* @__PURE__ */ React.createElement("div", { className: "dg-commit-row" }, /* @__PURE__ */ React.createElement("span", { className: "dg-commit-hint" }, stagedFiles.length > 0 ? t("commitHintReady") : t("commitHintNone")), /* @__PURE__ */ React.createElement(
+        "button",
+        {
+          type: "button",
+          className: "dg-btn dg-btn-ai",
+          disabled: !!busy || stagedFiles.length === 0,
+          title: t("aiCommitTitle"),
+          "aria-label": t("aiCommitTitle"),
+          onClick: requestAiCommit
+        },
+        /* @__PURE__ */ React.createElement(SparklesIcon, null),
+        busy === t("aiCommitBusy") ? t("aiCommitBusy") : t("aiCommitAction")
+      ), /* @__PURE__ */ React.createElement(
         "button",
         {
           type: "button",
@@ -19274,6 +19453,23 @@ ${message}` : message });
           return { message: output ? t("commitDone") + "\n" + output : t("commitDone") };
         });
       }
+      function requestAiCommit() {
+        if (busyRef.current || stagedFiles.length === 0) return;
+        const conversation = ctx.sessions && ctx.sessions.scope(sessionId)?.get("conversation");
+        if (!conversation || typeof conversation.send !== "function") {
+          setFlash({ kind: "error", text: t("aiCommitUnavailable") });
+          return;
+        }
+        void runOperation(t("aiCommitBusy"), async () => {
+          const prompt = resolveAiCommitPrompt(
+            settingRefs.aiCommitPrompt.get(),
+            t("aiCommitPrompt"),
+            stagedFiles.length
+          );
+          await conversation.send(prompt);
+          return { message: t("aiCommitSent") };
+        });
+      }
       function onCommitKeyDown(event) {
         if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
           event.preventDefault();
@@ -19482,6 +19678,7 @@ ${message}` : message });
         quickFileAction,
         refreshing,
         repo,
+        requestAiCommit,
         selected,
         selectedEntry,
         sessionId,
@@ -19606,6 +19803,11 @@ ${message}` : message });
       const [writing, setWriting] = React.useState(null);
       const [writeError, setWriteError] = React.useState(null);
       const value = snapshot.value || {};
+      const storedPrompt = typeof value.aiCommitPrompt === "string" ? value.aiCommitPrompt : "";
+      const [promptDraft, setPromptDraft] = React.useState(storedPrompt);
+      React.useEffect(() => {
+        setPromptDraft(storedPrompt);
+      }, [storedPrompt]);
       const writable = snapshot.status === "ready" && snapshot.writable === true;
       const disabled = !writable || writing !== null;
       const change = (field, next) => {
@@ -19624,6 +19826,16 @@ ${message}` : message });
         }).then(() => {
           setWriting((current) => current === field ? null : current);
         });
+      };
+      const promptDirty = promptDraft !== storedPrompt;
+      const savePrompt = () => {
+        if (disabled || !promptDirty) return;
+        change("aiCommitPrompt", promptDraft);
+      };
+      const resetPrompt = () => {
+        if (disabled) return;
+        setPromptDraft("");
+        if (storedPrompt !== "") change("aiCommitPrompt", "");
       };
       const header = /* @__PURE__ */ React.createElement("header", { className: "dg-settings-head" }, /* @__PURE__ */ React.createElement("h2", { className: "dg-settings-title" }, t("settingsTitle")), /* @__PURE__ */ React.createElement("p", { className: "dg-settings-intro" }, t("settingsIntro")));
       if (snapshot.status === "loading") {
@@ -19719,13 +19931,50 @@ ${message}` : message });
           disabled,
           onChange: (next) => change("autoRefresh", next)
         }
-      ))));
+      ))), /* @__PURE__ */ React.createElement("div", { className: "dg-settings-group" }, /* @__PURE__ */ React.createElement("h3", { className: "dg-settings-group-head" }, t("settingsGroupAiCommit")), /* @__PURE__ */ React.createElement("div", { className: "dg-settings-row dg-settings-row--prompt" }, /* @__PURE__ */ React.createElement("div", { className: "dg-settings-rowtext" }, /* @__PURE__ */ React.createElement("div", { className: "dg-settings-rowtitle" }, t("settingAiCommitPrompt")), /* @__PURE__ */ React.createElement("div", { className: "dg-settings-rowhint" }, t("settingAiCommitPromptHint"))), /* @__PURE__ */ React.createElement(
+        "textarea",
+        {
+          className: "dg-settings-textarea",
+          rows: 7,
+          spellCheck: false,
+          maxLength: 2e4,
+          "aria-label": t("settingAiCommitPrompt"),
+          placeholder: t("aiCommitPrompt"),
+          value: promptDraft,
+          disabled,
+          onChange: (event) => setPromptDraft(event.target.value),
+          onKeyDown: (event) => {
+            if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
+              event.preventDefault();
+              savePrompt();
+            }
+          }
+        }
+      ), /* @__PURE__ */ React.createElement("div", { className: "dg-settings-promptactions" }, /* @__PURE__ */ React.createElement(
+        "button",
+        {
+          type: "button",
+          className: "dg-btn",
+          disabled: disabled || !storedPrompt && !promptDraft,
+          onClick: resetPrompt
+        },
+        t("aiCommitPromptReset")
+      ), /* @__PURE__ */ React.createElement(
+        "button",
+        {
+          type: "button",
+          className: "dg-btn dg-btn-primary",
+          disabled: disabled || !promptDirty,
+          onClick: savePrompt
+        },
+        writing === "aiCommitPrompt" ? t("aiCommitPromptSaving") : t("aiCommitPromptSave")
+      )))));
     }
     return GitSettingsSection;
   }
 
   // src/client/apply.js
-  var inject = ["slots", "locale", "sidebarRightTabs", "sidebarRight", "configForms"];
+  var inject = ["slots", "locale", "sidebarRightTabs", "sidebarRight", "configForms", "sessions"];
   function apply(ctx, config) {
     const settingRefs = makeSettingRefs(config);
     const settingsForm = ctx.configForms.get(SETTINGS_ENTRY);
@@ -19803,6 +20052,7 @@ ${message}` : message });
           parseUnifiedDiff,
           splitDiffHunks,
           diffCharSegments,
+          buildDiffMinimap,
           buildFileTree,
           collectFilesUnder,
           buildCommitGraph,

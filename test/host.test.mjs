@@ -26,6 +26,7 @@ test('Config defaults the conversation tab off and exposes the other settings', 
   assert.equal(config.defaultLayout.get(), 'tree')
   assert.equal(config.syntaxHighlight.get(), true)
   assert.equal(config.autoRefresh.get(), true)
+  assert.equal(config.aiCommitPrompt.get(), '')
   assert.throws(() => Config({ defaultDiffMode: 'unknown' }), /defaultDiffMode/)
 })
 

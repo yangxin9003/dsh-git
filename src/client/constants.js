@@ -12,4 +12,5 @@ export const SETTING_DEFAULTS = Object.freeze({
   defaultLayout: 'tree',
   syntaxHighlight: true,
   autoRefresh: true,
+  aiCommitPrompt: '',
 })

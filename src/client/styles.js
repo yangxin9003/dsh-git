@@ -24,6 +24,12 @@ export const CSS = `
 .dg-settings-switch:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 2px; }
 .dg-settings-note { margin: 0; font-size: 13px; color: var(--dsw-alias-label-tertiary); line-height: 20px; }
 .dg-settings-error { margin: 0; font-size: 13px; color: var(--dsw-alias-state-error-primary); line-height: 20px; }
+.dg-settings-row--prompt { flex-direction: column; align-items: stretch; gap: 8px; }
+.dg-settings-textarea { display: block; width: 100%; min-height: 140px; padding: 8px 10px; resize: vertical; border: 0.5px solid var(--dsw-alias-border-l2); border-radius: 6px; background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace; font-size: 12px; line-height: 1.5; outline: none; }
+.dg-settings-textarea::placeholder { color: var(--dsw-alias-label-tertiary); opacity: 0.78; }
+.dg-settings-textarea:focus { border-color: var(--dsw-alias-brand-primary); }
+.dg-settings-textarea:disabled { opacity: 0.55; cursor: default; }
+.dg-settings-promptactions { display: flex; justify-content: flex-end; align-items: center; gap: 8px; }
 .dg-root {
   --dg-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace;
   display: flex;

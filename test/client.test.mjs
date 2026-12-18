@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import { pathToFileURL } from 'node:url'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { zh, en } from '../src/client/locales.js'
+import { resolveAiCommitPrompt } from '../src/client/ai-commit.js'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const clientPath = path.join(here, '..', 'client.js')
@@ -33,7 +35,7 @@ const exports = registered.factory((id) => {
 
 test('registers the module identity and required services', () => {
   assert.equal(registered.id, '@local/dsh-git')
-  assert.deepEqual(exports.inject, ['slots', 'locale', 'sidebarRightTabs', 'sidebarRight', 'configForms'])
+  assert.deepEqual(exports.inject, ['slots', 'locale', 'sidebarRightTabs', 'sidebarRight', 'configForms', 'sessions'])
   assert.equal(typeof exports.apply, 'function')
 })
 
@@ -83,6 +85,22 @@ test('splitDiffHunks leaves unmatched additions without a left cell', () => {
   assert.equal(split[0].rows.length, 3)
   assert.equal(split[0].rows[1].left, null)
   assert.equal(split[0].rows[2].right.text, 'two')
+})
+
+test('buildDiffMinimap maps change blocks for split, inline and raw diff views', () => {
+  const parsed = exports.__test.parseUnifiedDiff('@@ -1,2 +1,2 @@\n-old\n+new\n same')
+  const split = exports.__test.buildDiffMinimap(parsed, 'split')
+  assert.equal(split.total, 4)
+  assert.deepEqual(split.marks, [{ start: 2, end: 3, kind: 'mixed' }])
+
+  const inline = exports.__test.buildDiffMinimap(parsed, 'inline')
+  assert.equal(inline.total, 4)
+  assert.deepEqual(inline.marks.map(mark => mark.kind), ['del', 'add'])
+  assert.deepEqual(inline.marks.map(mark => mark.start), [1, 2])
+
+  const raw = exports.__test.buildDiffMinimap(parsed, 'raw', '--- a\n+++ b\n@@ x @@\n-old\n+new\n same')
+  assert.equal(raw.total, 6)
+  assert.deepEqual(raw.marks.map(mark => [mark.start, mark.kind]), [[3, 'del'], [4, 'add']])
 })
 
 test('buildFileTree groups files by directory', () => {
@@ -340,6 +358,7 @@ test('setting defaults keep the conversation tab off and the other preferences o
   assert.equal(refs.defaultLayout.get(), 'tree')
   assert.equal(refs.syntaxHighlight.get(), true)
   assert.equal(refs.autoRefresh.get(), true)
+  assert.equal(refs.aiCommitPrompt.get(), '')
 })
 
 test('whileEnabled registers only while its setting reads true', () => {
@@ -428,4 +447,23 @@ test('highlightDiffLines maps parsed lines and mergeHighlightSegments keeps both
   assert.equal(merged.map(segment => segment.text).join(''), 'const x = 1')
   assert.ok(merged.some(segment => segment.changed && segment.text === 'x'))
   assert.ok(merged.some(segment => segment.cls.includes('hljs-keyword') && segment.text === 'const'))
+})
+
+test('AI commit prompt requires a staged-only Conventional Commits commit', () => {
+  for (const dict of [zh, en]) {
+    assert.match(dict.aiCommitPrompt, /git diff --cached/)
+    assert.match(dict.aiCommitPrompt, /Conventional Commits/)
+    assert.match(dict.aiCommitPrompt, /git commit -a/)
+    assert.match(dict.aiCommitPrompt, /\{count\}/)
+    assert.match(dict.aiCommitPrompt, /push/)
+    assert.ok(dict.aiCommitAction)
+    assert.ok(dict.aiCommitSent)
+  }
+})
+
+test('resolveAiCommitPrompt uses custom text and expands count placeholders', () => {
+  assert.equal(resolveAiCommitPrompt('提交 {count} 个文件', 'default {count}', 4), '提交 4 个文件')
+  assert.equal(resolveAiCommitPrompt('  custom text  ', 'default', 0), 'custom text')
+  assert.equal(resolveAiCommitPrompt('   ', 'default {count}', 3), 'default 3')
+  assert.equal(resolveAiCommitPrompt(undefined, 'default {count}', 0), 'default 0')
 })
