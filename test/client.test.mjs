@@ -33,7 +33,7 @@ const exports = registered.factory((id) => {
 
 test('registers the module identity and required services', () => {
   assert.equal(registered.id, '@local/dsh-git')
-  assert.deepEqual(exports.inject, ['slots', 'locale', 'sidebarRightTabs'])
+  assert.deepEqual(exports.inject, ['slots', 'locale', 'sidebarRightTabs', 'sidebarRight', 'configForms'])
   assert.equal(typeof exports.apply, 'function')
 })
 
@@ -134,12 +134,17 @@ test('renderMarkdown does not turn unsafe URLs into links or images', () => {
   assert.equal(flatten(out).includes('javascript:'), false)
 })
 
-test('apply registers the git tab type, guide entry and slot body', () => {
+test('apply registers the git tab type, guide entry, sidebar body and conversation view', () => {
   let definition
-  let slotOptions
-  let slotComponent
+  const registrations = []
   const effects = []
   let localeRegistered = false
+  const conversationTab = { value: true, get() { return this.value }, subscribe() { return () => {} } }
+  const settingsForm = {
+    getSnapshot() { return { status: 'ready', value: {}, writable: true } },
+    subscribe() { return () => {} },
+    set() { return Promise.resolve(true) },
+  }
   const fakeCtx = {
     effect(fn) { effects.push(fn) },
     locale: {
@@ -147,16 +152,23 @@ test('apply registers the git tab type, guide entry and slot body', () => {
       bind() { return (key) => key },
     },
     sidebarRightTabs: { register(value) { definition = value; return () => {} } },
+    configForms: {
+      get(entry) { return settingsForm },
+      whileServed(namespaces, register) { return register(new Set(namespaces)) },
+    },
     slots: {
       inject(name, callback) { callback(); return () => {} },
-      register(options, component) { slotOptions = options; slotComponent = component; return () => {} },
+      register(options, component) {
+        registrations.push({ options, component })
+        return () => {}
+      },
     },
   }
   globalThis.document = {
     createElement() { return { setAttribute() {}, textContent: '', remove() {} } },
     head: { appendChild() {} },
   }
-  exports.apply(fakeCtx)
+  exports.apply(fakeCtx, { conversationTab })
   for (const effect of effects) {
     const dispose = effect()
     if (typeof dispose === 'function') dispose()
@@ -168,9 +180,25 @@ test('apply registers the git tab type, guide entry and slot body', () => {
   assert.equal(definition.guide.length, 1)
   assert.equal(definition.guide[0].order, 15)
   assert.equal(typeof definition.guide[0].icon, 'function')
-  assert.equal(slotOptions.key, '@local/dsh-git')
-  assert.equal(slotOptions.name, 'sidebar.right.pane.tab')
-  assert.equal(typeof slotComponent, 'function')
+  const sidebar = registrations.find(entry => entry.options.name === 'sidebar.right.pane.tab')
+  assert.equal(sidebar.options.key, '@local/dsh-git')
+  assert.equal(typeof sidebar.component, 'function')
+
+  const view = registrations.find(entry => entry.options.name === 'conversation.view')
+  assert.equal(view.options.id, 'git')
+  assert.equal(view.options.order, 20)
+  assert.equal(view.options.locale, 'dshGit')
+  assert.equal(typeof view.options.label, 'function')
+  assert.equal(view.options.label(), 'title')
+  assert.equal(typeof view.component, 'function')
+
+  const section = registrations.find(entry => entry.options.name === 'settings.section')
+  assert.equal(section.options.id, 'dsh-git')
+  assert.equal(section.options.order, 30)
+  assert.equal(typeof section.options.label, 'function')
+  assert.equal(typeof section.component, 'function')
+  const icon = registrations.find(entry => entry.options.name === 'settings.section.icon')
+  assert.equal(icon.options.id, 'dsh-git')
 })
 
 test('buildFileTree compacts single-child folder chains and single-file folders', () => {
@@ -194,6 +222,27 @@ test('buildFileTree compacts single-child folder chains and single-file folders'
   assert.equal(backend.dirs.get('other').singleFile.name, 'B.java')
 })
 
+test('collectFilesUnder returns every changed file in a folder subtree', () => {
+  const tree = exports.__test.buildFileTree([
+    { path: 'frontend/apps/billing-ws/src/api/session.ts' },
+    { path: 'frontend/apps/billing-ws/src/mock/session.ts' },
+    { path: 'frontend/apps/billing-ws/README.md' },
+    { path: 'frontend/apps/demo/src/main.ts' },
+  ])
+  const folder = tree.dirs.get('frontend').dirs.get('billing-ws')
+  assert.deepEqual(exports.__test.collectFilesUnder(folder).map(file => file.path).sort(), [
+    'frontend/apps/billing-ws/README.md',
+    'frontend/apps/billing-ws/src/api/session.ts',
+    'frontend/apps/billing-ws/src/mock/session.ts',
+  ])
+  assert.deepEqual(exports.__test.collectFilesUnder(tree).map(file => file.path).sort(), [
+    'frontend/apps/billing-ws/README.md',
+    'frontend/apps/billing-ws/src/api/session.ts',
+    'frontend/apps/billing-ws/src/mock/session.ts',
+    'frontend/apps/demo/src/main.ts',
+  ])
+})
+
 test('diffCharSegments marks only changed characters of a line pair', () => {
   const { diffCharSegments } = exports.__test
   const result = diffCharSegments('let value = 1;', 'let value = 2;')
@@ -215,4 +264,168 @@ test('diffCharSegments marks only changed characters of a line pair', () => {
 
   assert.equal(diffCharSegments('same', 'same'), null)
   assert.doesNotThrow(() => diffCharSegments('', 'new'))
+})
+
+test('buildCommitGraph lays out a linear history in one lane', () => {
+  const graph = exports.__test.buildCommitGraph([
+    { hash: 'c', parents: ['b'] },
+    { hash: 'b', parents: ['a'] },
+    { hash: 'a', parents: [] },
+  ])
+  assert.deepEqual(graph.map(row => row.lane), [0, 0, 0])
+  assert.deepEqual(graph[0].before, ['c'])
+  assert.deepEqual(graph[0].after, ['b'])
+  assert.deepEqual(graph[1].before, ['b'])
+  assert.deepEqual(graph[2].after, [])
+  assert.deepEqual(graph[2].parentLanes, [])
+})
+
+test('buildCommitGraph opens a second lane for a merge parent and merges it back', () => {
+  const graph = exports.__test.buildCommitGraph([
+    { hash: 'm', parents: ['a', 'b'] },
+    { hash: 'a', parents: ['r'] },
+    { hash: 'b', parents: ['r'] },
+    { hash: 'r', parents: [] },
+  ])
+  assert.equal(graph[0].lane, 0)
+  assert.deepEqual(graph[0].before, ['m'])
+  assert.deepEqual(graph[0].after, ['a', 'b'])
+  assert.deepEqual(graph[0].parentLanes, [0, 1])
+  assert.equal(graph[1].lane, 0)
+  assert.equal(graph[2].lane, 1)
+  assert.equal(graph[3].lane, 0)
+  assert.deepEqual(graph[3].before, ['r', 'r'])
+  assert.deepEqual(graph[3].after, [])
+})
+
+test('flattenCommitFileRows compacts directories, collapses and follows flat layout', () => {
+  const files = [
+    { path: 'backend/clinical/core/A.java', status: 'M' },
+    { path: 'docs/a.md', status: 'A' },
+    { path: 'docs/b.md', status: 'M' },
+  ]
+  const rows = exports.__test.flattenCommitFileRows(files, { prefix: 'h:' })
+  assert.deepEqual(rows.map(row => row.kind), ['file', 'dir', 'file', 'file'])
+  assert.equal(rows[0].displayName, 'backend/clinical/core/A.java')
+  assert.equal(rows[1].name, 'docs')
+  assert.equal(rows[1].dirKey, 'h:docs')
+  assert.equal(rows[1].open, true)
+
+  const collapsed = exports.__test.flattenCommitFileRows(files, { prefix: 'h:', collapsed: new Set(['h:docs']) })
+  assert.equal(collapsed.length, 2)
+
+  const flat = exports.__test.flattenCommitFileRows(files, { prefix: 'h:', layout: 'flat' })
+  assert.deepEqual(flat.map(row => [row.kind, row.depth, row.displayName]), [
+    ['file', 0, 'A.java'],
+    ['file', 0, 'a.md'],
+    ['file', 0, 'b.md'],
+  ])
+})
+
+test('visibleIndexRange returns only the viewport window plus overscan', () => {
+  const offsets = [0, 10, 20, 30, 40, 50]
+  assert.deepEqual(exports.__test.visibleIndexRange(offsets, 0, 15, 0), [0, 2])
+  assert.deepEqual(exports.__test.visibleIndexRange(offsets, 10, 20, 0), [1, 3])
+  assert.deepEqual(exports.__test.visibleIndexRange(offsets, 20, 25, 1), [1, 4])
+  assert.deepEqual(exports.__test.visibleIndexRange(offsets, 100, 150, 0), [5, 5])
+  assert.deepEqual(exports.__test.visibleIndexRange([0], 0, 100, 2), [0, 0])
+})
+
+test('setting defaults keep the conversation tab off and the other preferences on', () => {
+  const refs = exports.__test.makeSettingRefs(undefined)
+  assert.equal(refs.conversationTab.get(), false)
+  assert.equal(refs.sidebarWorkspace.get(), true)
+  assert.equal(refs.defaultFullFile.get(), true)
+  assert.equal(refs.defaultDiffMode.get(), 'split')
+  assert.equal(refs.defaultLayout.get(), 'tree')
+  assert.equal(refs.syntaxHighlight.get(), true)
+  assert.equal(refs.autoRefresh.get(), true)
+})
+
+test('whileEnabled registers only while its setting reads true', () => {
+  let value = false
+  const listeners = new Set()
+  const ref = {
+    get: () => value,
+    subscribe(listener) {
+      listeners.add(listener)
+      return () => { listeners.delete(listener) }
+    },
+  }
+  let active = 0
+  const stop = exports.__test.whileEnabled(
+    () => ref.get() === true,
+    ref.subscribe,
+    () => {
+      active += 1
+      return () => { active -= 1 }
+    },
+  )
+  assert.equal(active, 0)
+  value = true
+  for (const listener of [...listeners]) listener()
+  assert.equal(active, 1)
+  value = false
+  for (const listener of [...listeners]) listener()
+  assert.equal(active, 0)
+  value = true
+  for (const listener of [...listeners]) listener()
+  assert.equal(active, 1)
+  stop()
+  assert.equal(active, 0)
+  assert.equal(listeners.size, 0)
+})
+
+test('languageForPath maps known extensions and special filenames', () => {
+  const { languageForPath, languageForHint } = exports.__test
+  assert.equal(languageForPath('src/App.ts'), 'typescript')
+  assert.equal(languageForPath('src/App.tsx'), 'typescript')
+  assert.equal(languageForPath('src/App.vue'), 'xml')
+  assert.equal(languageForPath('README.md'), 'markdown')
+  assert.equal(languageForPath('db/schema.sql'), 'sql')
+  assert.equal(languageForPath('Dockerfile'), 'dockerfile')
+  assert.equal(languageForPath('Makefile'), 'makefile')
+  assert.equal(languageForPath('src/blob.unknownext'), null)
+  assert.equal(languageForHint('js'), 'javascript')
+  assert.equal(languageForHint('ts'), 'typescript')
+  assert.equal(languageForHint('unknown-lang'), null)
+})
+
+test('highlightCodeLines returns token runs per line with decoded text', () => {
+  const code = 'const answer = 42\n// comment\n"<x>"'
+  const lines = exports.__test.highlightCodeLines(code, 'typescript')
+  assert.equal(lines.length, 3)
+  assert.ok(lines[0].some(segment => segment.cls.includes('hljs-keyword') && segment.text === 'const'))
+  assert.ok(lines[1].some(segment => segment.cls.includes('hljs-comment')))
+  assert.equal(lines.map(line => line.map(segment => segment.text).join('')).join('\n'), code)
+  assert.equal(exports.__test.highlightCodeLines('const x = 1', 'not-a-language'), null)
+
+  const block = exports.__test.highlightCodeLines('/* first\nsecond */\nconst x = 1', 'javascript')
+  assert.ok(block[1].every(segment => segment.cls.includes('hljs-comment')))
+  assert.ok(block[2].some(segment => segment.cls.includes('hljs-keyword')))
+})
+
+test('highlightDiffLines maps parsed lines and mergeHighlightSegments keeps both colors', () => {
+  const parsed = exports.__test.parseUnifiedDiff([
+    '@@ -1,2 +1,2 @@',
+    '-const a = 1',
+    '+const a = 2',
+    ' let x = 3',
+  ].join('\n'))
+  const marks = exports.__test.highlightDiffLines(parsed, 'javascript')
+  assert.equal(marks.size, 3)
+  assert.ok([...marks.values()].some(tokens => tokens.some(segment => segment.cls.includes('hljs-keyword'))))
+  assert.ok([...marks.values()].some(tokens => tokens.some(segment => segment.cls.includes('hljs-number'))))
+
+  const merged = exports.__test.mergeHighlightSegments('const x = 1', [
+    { text: 'const', cls: 'hljs-keyword' },
+    { text: ' x = 1', cls: '' },
+  ], [
+    { text: 'const ', changed: false },
+    { text: 'x', changed: true },
+    { text: ' = 1', changed: false },
+  ])
+  assert.equal(merged.map(segment => segment.text).join(''), 'const x = 1')
+  assert.ok(merged.some(segment => segment.changed && segment.text === 'x'))
+  assert.ok(merged.some(segment => segment.cls.includes('hljs-keyword') && segment.text === 'const'))
 })

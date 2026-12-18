@@ -7,16 +7,17 @@ Review, compare and commit changes for the current workspace without leaving Dee
 ![Git workspace overview](docs/screenshots/overview.webp)
 
 `dsh-git` is a local DeepSeek Harness bundle. It adds a Git workspace tab to the right
-Sidebar, opened from the **Git workspace** card on the Start page. It reads the
-current Session's workspace repository, stages and commits files, fetches, pulls
-and pushes — all through local Git. It adds no model tools and changes no DSH core code.
+Sidebar, opened from the **Git workspace** card on the Start page, and an optional
+**Git** conversation View tab beside **Chat / Trajectory** (off by default; enable it
+in Settings). It reads the current Session's workspace repository, stages and commits
+files, fetches, pulls and pushes — all through local Git. It adds no model tools and
+changes no DSH core code.
 
 ## Features
 
 ### Workspace and branches
 
-- Shows the current branch, upstream, ahead/behind counts, sync button states
-  and recent commits.
+- Shows the current branch, upstream, ahead/behind counts and sync button states.
 - Open the branch menu to switch branches or create a new branch.
 - One-click **Fetch**, **Pull** and **Push**. Failed remote operations show an
   inline banner in the tab: a heading and next-step hint for authentication
@@ -29,11 +30,44 @@ and pushes — all through local Git. It adds no model tools and changes no DSH 
 
 - Separate sections for merge conflicts, staged changes and working changes.
   Stage or unstage a file individually, or use **Stage all** / **Unstage all**.
+- Folder rows in the tree also have a `+` / `−` action to stage or unstage
+  every changed file beneath that folder.
 - Switch between the flat list and the directory tree; the choice is remembered.
 - The tree compacts single-child folder chains like VS Code's compact folders and
   shows a folder holding one file as a single path row, for example
   `packages/notes-core/src/features/quick-capture/capture.js`.
 - Files get VS Code-style status letters (`M`, `A`, `U`, …).
+
+### Panel layout
+
+- **Changes** and **Timeline** are independent panels with their own collapse
+  chevron and scroll area. Collapsing one lets the other take the remaining
+  height.
+- Long change lists scroll inside their own panel and never push the timeline
+  down. The commit box is pinned inside the Changes panel.
+- Drag the divider between Changes and Timeline, or the divider between the
+  list and the diff, to change the split. A focused divider also responds to
+  the arrow keys. The proportions are remembered.
+- Clicking a file opens its diff in a pane on the right while the list stays on
+  the left, so another file can be picked without going back. Closing the diff
+  restores the full-width list.
+
+### Commit timeline
+
+- Recent commits are drawn as a multi-lane commit graph: every row carries the
+  subject, author, short hash, relative time and branch / tag badges. Merge
+  commits open a second lane that joins back at the merge point.
+- Click a commit to expand the files it changed relative to its parent below
+  it, using the same compact file-tree appearance as the working changes list:
+  status letters, compact folders, directory folding and the **Flat / Tree**
+  layout switch.
+- Clicking an expanded file opens that commit's diff under a **Commit** context
+  line, with **Parent** / **This commit** labels. Split / Inline / Raw, Full
+  file and diff navigation keep working.
+- Commits are paged 30 at a time, with **Load older commits** at the end. A
+  commit's file list is fetched only when it is expanded.
+- The timeline is virtualized: only rows near the viewport are mounted, so a
+  long history does not render every commit and file row at once.
 
 ### Diff view
 
@@ -43,8 +77,16 @@ and pushes — all through local Git. It adds no model tools and changes no DSH 
 - **Character-level highlights**: a deleted line and the added line on the same
   split row are compared character by character (jsdiff's Myers diff), so only
   the pieces that really changed get a deeper red / green background.
-- **Full file** shows the whole file instead of three lines of context around a
-  change; the choice is remembered.
+- **Syntax highlighting** for common filename extensions: JavaScript /
+  TypeScript, Vue / HTML / XML, CSS / SCSS / Less, JSON, YAML, Markdown, SQL,
+  Java, Kotlin, Python, Go, Rust, C / C++, C#, PHP, Ruby, Swift, Shell,
+  Dockerfile, INI / TOML / properties and Makefile. It applies in Split and
+  Inline diff views and in the file preview; character-level change highlights
+  layer on top of token colors. Unknown types or files over 300,000 characters
+  stay plain text.
+- **Full file** is on by default: in Split and Inline views, scrolling shows
+  the complete old and new file content. Turn it off to show only three lines
+  of context around each change; the choice is remembered.
 - **↑ / ↓** jump to the previous / next block of changed lines, wrapping at the
   ends. Works in Split and Inline modes.
 - **Merge conflicts** are compared as a regular diff between the current branch
@@ -57,7 +99,8 @@ and pushes — all through local Git. It adds no model tools and changes no DSH 
 
 ### File preview
 
-- **Preview** renders Markdown, common images and plain text inside the tab.
+- **Preview** renders Markdown, common images and plain text inside the tab;
+  plain text and Markdown code fences are syntax-highlighted too.
 - **DSH preview** opens the file in DSH's built-in document preview.
 - Previews read the working-tree file; a deleted file shows a notice.
 
@@ -71,8 +114,25 @@ and pushes — all through local Git. It adds no model tools and changes no DSH 
   `⌘/Ctrl + Enter`.
 - An unstaged change can be discarded after an inline confirmation. Tracked files
   are restored from the index; untracked files are removed. This cannot be undone.
-- Status refreshes every 7 seconds while the tab is visible in the file list and
-  after every operation.
+- While the panel is visible its file list and status auto-refresh every 7 seconds
+  (configurable in Settings); operations also refresh the current file detail.
+
+## Settings
+
+Open **Settings → Git workspace** to adjust:
+
+| Setting | Default | Description |
+| --- | --- | --- |
+| Git tab above the conversation | Off | Adds a Git View tab beside Chat / Trajectory; the right-sidebar workspace stays available. |
+| Git workspace in the right sidebar | On | The Git workspace card on the Start page and the right-sidebar Git tab. |
+| Default diff view | Split | Split / Inline / Raw; switching the panel toolbar updates this value. |
+| Show the full file by default | On | Open the whole file instead of only the hunks around changes. |
+| Syntax highlighting | On | Color diffs, file previews and Markdown code fences by language. |
+| Default file list layout | Tree | Tree / Flat. |
+| Auto refresh | On | Refresh repository status every 7 seconds while the panel is visible. |
+
+These preferences live in DSH user settings and reach the browser through the Host
+`Config` volatile fields; changes apply immediately without restarting the plugin.
 
 ## Installation
 
@@ -117,12 +177,17 @@ Rerun `npm run build` after editing `src/client.jsx` to regenerate `client.js`.
 ## Usage
 
 1. Select a workspace on the left and create or open a Session.
-2. Open the right Sidebar Start page and click the **Git workspace** card.
+2. By default open the right Sidebar Start page and click the **Git workspace** card.
+   To use the Session View tab, first enable **Git tab above the conversation** in
+   **Settings → Git workspace**.
 3. The tab reads the Session's workspace repository. If the workspace is a
    subdirectory of a larger repository, operations apply to that repository.
-4. Click a changed file to see its diff. Use the toolbar to switch Split /
-   Inline / Raw, Full file, and previous / next difference.
-5. Stage or unstage files inline, write a commit message and commit; use the
+4. Click a changed file to see its diff on the right while the list stays on
+   the left. Use the toolbar to switch Split / Inline / Raw, Full file, and
+   previous / next difference.
+5. In the Timeline, click a commit to expand its changed file tree, then click
+   a file to see that commit's diff.
+6. Stage or unstage files inline, write a commit message and commit; use the
    top buttons for Fetch, Pull and Push.
 
 ### FAQ
@@ -150,8 +215,9 @@ validated inside the repository boundary.
 | Path | Role |
 | --- | --- |
 | `cordis.patch.yml` | Inserts the `dsh-git` Loader row. |
-| `index.js` | Host half: Git operations and the `/dsh-git/*` HTTP API. |
-| `src/client.jsx` | Browser half: tab type, Start page card and the Git panel. |
+| `index.js` | Host half: Git operations, the `/dsh-git/*` HTTP API and the settings `Config` schema. |
+| `src/client.jsx` | Browser entry: registers the DSH ModuleLoader and exports test helpers. |
+| `src/client/` | Browser implementation: `apply.js`, components and pure logic (below). |
 | `client.js` | Generated browser bundle (includes jsdiff). |
 | `scripts/build-client.js` | Regenerates `client.js` with esbuild. |
 | `test/host.test.mjs` | Host tests against temporary repositories and HTTP routes. |
@@ -161,12 +227,21 @@ validated inside the repository boundary.
 | `locale/*.json` | Marketplace title and description. |
 | `icon.svg` | Bundle icon. |
 
+`src/client/` is split by responsibility:
+
+- `apply.js`: Client plugin composition and dynamic registration by setting (right sidebar, conversation tab, settings page).
+- `components/git-body.jsx`: state, data flow and Git actions; `components/git-panel-view.jsx`: the Git panel's pure render view; `components/git-view.jsx`: conversation-view adapter and height fitting.
+- `components/diff-view.jsx`, `timeline-view.jsx`, `file-list.jsx`, `file-preview.jsx`, `icons.jsx`, `settings-section.jsx`: their respective UI pieces.
+- `diff.js`, `file-tree.js`, `timeline.js`, `highlight.js`, `markdown.jsx`: testable pure logic.
+- `settings.js`, `constants.js`, `path-utils.js`, `locales.js`, `styles.js`: config subscription, constants, paths, copy and styles.
+- `react.js`: late-bound access to the React implementation injected by DSH, for the split modules.
+
 ## Development
 
 ```sh
 npm install            # diff and esbuild
 npm run build          # src/client.jsx -> client.js
-npm test               # 30 Node tests
+npm test               # 45 Node tests
 node --check index.js
 ```
 
@@ -176,9 +251,11 @@ prefix route and resolves the Session workspace through
 
 The Client side registers a right-sidebar tab type and a Start page guide card
 through `sidebarRightTabs.register`, then renders the tab content through
-`slots.register`. All state stays in the browser; beyond reading and modifying the
-workspace repository it has no other service dependencies. Character-level
-highlighting uses [jsdiff](https://github.com/kpdecker/jsdiff) (BSD-3-Clause).
+`slots.register`; it also contributes the optional **Git** conversation View through
+the `conversation.view` slot according to the setting. The settings page is a
+`settings.section` contribution; `configForms` reads and writes it. Beyond reading and
+modifying the workspace repository it has no other service dependencies.
+Character-level highlighting uses [jsdiff](https://github.com/kpdecker/jsdiff) (BSD-3-Clause).
 
 ## License
 

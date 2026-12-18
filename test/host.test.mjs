@@ -11,9 +11,23 @@ import {
   stagePaths, unstagePaths, discardPaths, commitWork, pushWork, pullWork,
   fetchWork, listBranches, checkoutBranch, createBranch, initRepository,
   resolveRepository, normalizeRepoPath, GitPanelError, classifyRemoteFailure, createHandler,
+  readCommits, readCommitFiles, readCommitFileDiff, parseNameStatus, parseRefLabels,
+  Config,
 } from '../index.js'
 
 const ROOT = mkdtempSync(path.join(os.tmpdir(), 'dsh-git-test-'))
+
+test('Config defaults the conversation tab off and exposes the other settings', () => {
+  const config = Config({})
+  assert.equal(config.conversationTab.get(), false)
+  assert.equal(config.sidebarWorkspace.get(), true)
+  assert.equal(config.defaultFullFile.get(), true)
+  assert.equal(config.defaultDiffMode.get(), 'split')
+  assert.equal(config.defaultLayout.get(), 'tree')
+  assert.equal(config.syntaxHighlight.get(), true)
+  assert.equal(config.autoRefresh.get(), true)
+  assert.throws(() => Config({ defaultDiffMode: 'unknown' }), /defaultDiffMode/)
+})
 
 function git(cwd, args) {
   return execFileSync('git', args, { cwd, encoding: 'utf8', env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } })
@@ -340,4 +354,157 @@ test('the HTTP diff route forwards the full-file flag', async () => {
   const full = await diffRequest({ full: true })
   assert.equal(partial.text.includes('line 30'), false)
   assert.equal(full.text.includes('line 30'), true)
+})
+
+test('readCommits pages through history with graph metadata', async () => {
+  const repo = await makeRepo('commits-page')
+  await fsp.writeFile(path.join(repo, 'a.txt'), 'hello\nworld\nsecond\n')
+  git(repo, ['commit', '-qam', 'second'])
+  await fsp.writeFile(path.join(repo, 'b.txt'), 'bee\n')
+  git(repo, ['add', '.'])
+  git(repo, ['commit', '-qm', 'third'])
+  git(repo, ['commit', '--allow-empty', '-qm', 'fourth'])
+
+  const page1 = await readCommits(repo, { limit: 2 })
+  assert.equal(page1.commits.length, 2)
+  assert.equal(page1.hasMore, true)
+  assert.equal(page1.commits[0].subject, 'fourth')
+  assert.ok(page1.commits[0].hash.length >= 40)
+  assert.equal(page1.commits[0].shortHash, page1.commits[0].hash.slice(0, page1.commits[0].shortHash.length))
+  assert.equal(page1.commits[0].author, 'Test')
+  assert.ok(!Number.isNaN(Date.parse(page1.commits[0].date)))
+  assert.equal(page1.commits[0].parents.length, 1)
+  assert.deepEqual(page1.commits[0].refs, [{ kind: 'head', name: 'main' }])
+
+  const page2 = await readCommits(repo, { limit: 2, skip: 2 })
+  assert.equal(page2.commits.length, 2)
+  assert.equal(page2.hasMore, false)
+  assert.equal(page2.commits[1].subject, 'initial commit')
+
+  const all = [...page1.commits, ...page2.commits].map(commit => commit.hash)
+  assert.deepEqual(all, git(repo, ['log', '--format=%H']).trim().split('\n'))
+  assert.deepEqual(await readCommits(repo, { limit: 30, skip: 100 }), { commits: [], hasMore: false })
+
+  const status = await readRepositoryStatus(repo)
+  assert.equal(status.log[0].hash, page1.commits[0].hash)
+  assert.equal(status.log[0].parents.length, 1)
+  assert.equal(status.log.length, 4)
+  assert.equal(status.logHasMore, false)
+})
+
+test('parseNameStatus and parseRefLabels understand git decoration records', () => {
+  assert.deepEqual(parseNameStatus('M\0a.txt\0R100\0old.txt\0new.txt\0A\0src/x.ts\0'), [
+    { path: 'a.txt', status: 'M' },
+    { path: 'new.txt', origPath: 'old.txt', status: 'R' },
+    { path: 'src/x.ts', status: 'A' },
+  ])
+  assert.deepEqual(parseRefLabels('HEAD -> main, origin/main, tag: v1.2, feat/x', ['origin']), [
+    { kind: 'head', name: 'main' },
+    { kind: 'remote', name: 'origin/main' },
+    { kind: 'tag', name: 'v1.2' },
+    { kind: 'branch', name: 'feat/x' },
+  ])
+})
+
+test('readCommitFiles lists root, rename and merge changes', async () => {
+  const repo = await makeRepo('commit-files')
+  const rootHash = git(repo, ['rev-list', '--max-parents=0', 'HEAD']).trim()
+  const rootFiles = await readCommitFiles(repo, { hash: rootHash })
+  assert.deepEqual(rootFiles.files.map(file => file.path), ['a.txt', 'notes.txt', 'README.md'])
+  assert.ok(rootFiles.files.every(file => file.status === 'A'))
+
+  await fsp.mkdir(path.join(repo, 'src'), { recursive: true })
+  await fsp.writeFile(path.join(repo, 'src', 'new.ts'), 'export const x = 1\n')
+  await fsp.writeFile(path.join(repo, 'a.txt'), 'hello\nworld\nadded\n')
+  git(repo, ['add', '.'])
+  git(repo, ['commit', '-qm', 'add source and touch a'])
+  const changeHash = git(repo, ['rev-parse', 'HEAD']).trim()
+  let files = await readCommitFiles(repo, { hash: changeHash })
+  assert.deepEqual(files.files.map(file => [file.path, file.status]), [['a.txt', 'M'], ['src/new.ts', 'A']])
+
+  git(repo, ['mv', 'notes.txt', 'renamed.txt'])
+  git(repo, ['commit', '-qm', 'rename notes'])
+  const renameHash = git(repo, ['rev-parse', 'HEAD']).trim()
+  files = await readCommitFiles(repo, { hash: renameHash })
+  assert.deepEqual(files.files, [{ path: 'renamed.txt', origPath: 'notes.txt', status: 'R' }])
+
+  git(repo, ['checkout', '-qb', 'feature'])
+  await fsp.writeFile(path.join(repo, 'feature.txt'), 'feature\n')
+  git(repo, ['add', '.'])
+  git(repo, ['commit', '-qm', 'feature'])
+  git(repo, ['checkout', '-q', 'main'])
+  git(repo, ['merge', '--no-ff', '-q', 'feature', '-m', 'merge feature'])
+  const mergeHash = git(repo, ['rev-parse', 'HEAD']).trim()
+  files = await readCommitFiles(repo, { hash: mergeHash })
+  assert.deepEqual(files.files, [{ path: 'feature.txt', status: 'A' }])
+
+  await assert.rejects(() => readCommitFiles(repo, { hash: 'not-a-hash' }), /提交哈希/)
+  await assert.rejects(() => readCommitFiles(repo, { hash: 'deadbeef' }), /找不到该提交/)
+})
+
+test('readCommitFileDiff handles root, changed, rename and full-file diffs', async () => {
+  const repo = await makeRepo('commit-diff-2')
+  const rootHash = git(repo, ['rev-list', '--max-parents=0', 'HEAD']).trim()
+  const rootDiff = await readCommitFileDiff(repo, { hash: rootHash, path: 'a.txt' })
+  assert.match(rootDiff.text, /new file mode/)
+  assert.match(rootDiff.text, /\+hello/)
+  assert.equal(rootDiff.additions, 2)
+  assert.equal(rootDiff.deletions, 0)
+
+  const long = Array.from({ length: 60 }, (_, index) => `line ${index + 1}`).join('\n') + '\n'
+  await fsp.writeFile(path.join(repo, 'a.txt'), long)
+  git(repo, ['commit', '-qam', 'long file'])
+  await fsp.writeFile(path.join(repo, 'a.txt'), long.replace('line 1\n', 'line 1 changed\n'))
+  git(repo, ['commit', '-qam', 'touch the top'])
+  const headHash = git(repo, ['rev-parse', 'HEAD']).trim()
+  const partial = await readCommitFileDiff(repo, { hash: headHash, path: 'a.txt' })
+  assert.match(partial.text, /^@@ /m)
+  assert.equal(partial.text.includes('line 60'), false)
+  const full = await readCommitFileDiff(repo, { hash: headHash, path: 'a.txt', full: true })
+  assert.equal(full.text.includes('line 60'), true)
+  assert.equal(full.additions, 1)
+  assert.equal(full.deletions, 1)
+
+  git(repo, ['mv', 'notes.txt', 'renamed.txt'])
+  git(repo, ['commit', '-qm', 'rename notes'])
+  const renameHash = git(repo, ['rev-parse', 'HEAD']).trim()
+  const renamed = await readCommitFileDiff(repo, { hash: renameHash, path: 'renamed.txt', oldPath: 'notes.txt' })
+  assert.match(renamed.text, /rename from notes\.txt/)
+  assert.match(renamed.text, /rename to renamed\.txt/)
+
+  await assert.rejects(() => readCommitFileDiff(repo, { hash: headHash, path: '../escape.txt' }), /超出仓库范围/)
+  await assert.rejects(() => readCommitFileDiff(repo, { hash: 'deadbeef', path: 'a.txt' }), /找不到该提交/)
+})
+
+test('the HTTP routes expose the commit timeline, files and diffs', async () => {
+  const repo = await makeRepo('commit-routes')
+  await fsp.writeFile(path.join(repo, 'a.txt'), 'changed in second\n')
+  git(repo, ['commit', '-qam', 'second commit'])
+  const handler = createHandler({ workspaceFiles: { scopeOf: async () => ({ workspaceRoot: repo }) } })
+  async function request(action, body) {
+    const req = Readable.from([Buffer.from(JSON.stringify({ sessionId: 'test-session', ...body }))])
+    req.method = 'POST'
+    req.url = '/dsh-git/' + action
+    let status = 0
+    let payload
+    const res = {
+      writableEnded: false,
+      writeHead(value) { status = value },
+      end(text) { payload = JSON.parse(text); this.writableEnded = true },
+    }
+    await handler(req, res)
+    assert.equal(status, 200)
+    assert.equal(payload.ok, true)
+    return payload.data
+  }
+  const page = await request('commits', { limit: 1 })
+  assert.equal(page.commits.length, 1)
+  assert.equal(page.commits[0].subject, 'second commit')
+  assert.equal(page.hasMore, true)
+  const files = await request('commit-files', { hash: page.commits[0].hash })
+  assert.deepEqual(files.files.map(file => file.path), ['a.txt'])
+  const diff = await request('commit-diff', { hash: page.commits[0].hash, path: 'a.txt' })
+  assert.match(diff.text, /changed in second/)
+  const full = await request('commit-diff', { hash: page.commits[0].hash, path: 'a.txt', full: true })
+  assert.equal(full.text.includes('changed in second'), true)
 })

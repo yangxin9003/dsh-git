@@ -13,11 +13,31 @@
 import { execFile } from 'node:child_process'
 import { promises as fsp } from 'node:fs'
 import path from 'node:path'
+import z from '@deepseek-ai/schemastery'
 
 export const name = 'dsh-git'
 export const inject = ['webServer', 'workspaceFiles']
 
 export const ROUTE_PREFIX = '/dsh-git'
+
+/**
+ * User preferences projected into the settings page and synced to the browser
+ * half. Volatile fields update in place, so switching one never reloads the
+ * Host plugin or interrupts git operations.
+ */
+export const Config = z.object({
+  /** The Git Conversation View tab is opt-in. */
+  conversationTab: z.boolean().default(false).volatile(),
+  /** The right-sidebar Git workspace tab and its Start page guide card. */
+  sidebarWorkspace: z.boolean().default(true).volatile(),
+  defaultFullFile: z.boolean().default(true).volatile(),
+  defaultDiffMode: z.union([
+    z.const('split'), z.const('inline'), z.const('raw'),
+  ]).default('split').volatile(),
+  defaultLayout: z.union([z.const('tree'), z.const('flat')]).default('tree').volatile(),
+  syntaxHighlight: z.boolean().default(true).volatile(),
+  autoRefresh: z.boolean().default(true).volatile(),
+})
 
 const MAX_BODY_BYTES = 1024 * 1024
 const MAX_DIFF_LINES = 4000
@@ -26,6 +46,11 @@ const MAX_TEXT_BYTES = 2 * 1024 * 1024
 const MAX_RAW_BYTES = 40 * 1024 * 1024
 const GIT_TIMEOUT = 60_000
 const NETWORK_TIMEOUT = 180_000
+const DEFAULT_COMMIT_PAGE = 30
+const MAX_COMMIT_PAGE = 100
+
+const LOG_FORMAT = '%H%x00%h%x00%an%x00%aI%x00%ar%x00%P%x00%D%x00%s'
+const COMMIT_HASH_RE = /^[0-9a-f]{4,64}$/i
 
 /** An expected, user-presentable refusal. */
 export class GitPanelError extends Error {
@@ -307,22 +332,191 @@ function parseStatus(stdout) {
   }
 }
 
-async function readLog(repoRoot) {
-  const result = await runGit(repoRoot, ['log', '-8', '--no-color', '--format=%h%x00%an%x00%ar%x00%s%x00'])
-  if (!result.ok) return []
-  const parts = result.stdout.split('\0')
+function clampInt(value, fallback, min, max) {
+  const number = Number(value)
+  if (!Number.isFinite(number)) return fallback
+  return Math.min(Math.max(Math.floor(number), min), max)
+}
+
+/**
+ * Split git's `%D` decoration list into the labels the timeline draws.
+ * @param {string} text - the raw decoration string, e.g. `HEAD -> main, origin/main, tag: v1`.
+ * @param {string[]} [remotes] - configured remote names, used to tell remote branches apart.
+ */
+export function parseRefLabels(text, remotes = []) {
   const out = []
-  for (let i = 0; i + 3 < parts.length; i += 4) {
-    const hash = parts[i].trim()
-    if (!hash) continue
-    out.push({
-      hash,
-      author: parts[i + 1],
-      when: parts[i + 2],
-      subject: parts[i + 3].replace(/\s+/g, ' ').trim(),
-    })
+  for (const raw of String(text || '').split(',')) {
+    const value = raw.trim()
+    if (!value) continue
+    if (value.startsWith('HEAD -> ')) out.push({ kind: 'head', name: value.slice('HEAD -> '.length) })
+    else if (value === 'HEAD') out.push({ kind: 'detached', name: 'HEAD' })
+    else if (value.startsWith('tag: ')) out.push({ kind: 'tag', name: value.slice(5) })
+    else if (remotes.some(remote => value.startsWith(`${remote}/`))) out.push({ kind: 'remote', name: value })
+    else out.push({ kind: 'branch', name: value })
   }
   return out
+}
+
+/**
+ * Read one page of commits, newest first.
+ *
+ * Fields needed by the timeline and its expanded file tree are read in one
+ * `git log` call; full hashes are kept so later requests never depend on
+ * abbreviated hash resolution. A page asks for one extra record so `hasMore`
+ * is exact without a separate count.
+ * @returns {Promise<{ commits: object[], hasMore: boolean }>}
+ */
+async function readLog(repoRoot, options = {}) {
+  const limit = clampInt(options.limit, DEFAULT_COMMIT_PAGE, 1, MAX_COMMIT_PAGE)
+  const skip = clampInt(options.skip, 0, 0, 1_000_000)
+  const remotes = Array.isArray(options.remotes) ? options.remotes : []
+  const result = await runGit(repoRoot, [
+    'log', '-z', `--max-count=${limit + 1}`, `--skip=${skip}`, '--no-color', `--format=${LOG_FORMAT}`,
+  ])
+  if (!result.ok) return { commits: [], hasMore: false }
+  const parts = result.stdout.split('\0')
+  const commits = []
+  for (let i = 0; i + 7 < parts.length; i += 8) {
+    const hash = parts[i].trim()
+    if (!hash) continue
+    commits.push({
+      hash,
+      shortHash: parts[i + 1].trim(),
+      author: parts[i + 2],
+      date: parts[i + 3],
+      when: parts[i + 4],
+      parents: parts[i + 5].split(' ').map(value => value.trim()).filter(Boolean),
+      refs: parseRefLabels(parts[i + 6], remotes),
+      subject: parts[i + 7].replace(/\s+/g, ' ').trim(),
+    })
+  }
+  const hasMore = commits.length > limit
+  if (hasMore) commits.length = limit
+  return { commits, hasMore }
+}
+
+async function readRemotes(repoRoot) {
+  const result = await runGit(repoRoot, ['remote'])
+  if (!result.ok) return []
+  return result.stdout.split('\n').map(value => value.trim()).filter(Boolean)
+}
+
+/**
+ * Read a page of commits for the timeline.
+ * @param {string} workspaceRoot - Session workspace directory.
+ * @param {{ limit?: number, skip?: number }} [options]
+ */
+export async function readCommits(workspaceRoot, options = {}) {
+  const { repoRoot } = await resolveRepository(workspaceRoot)
+  const remotes = await readRemotes(repoRoot)
+  return readLog(repoRoot, { limit: options.limit, skip: options.skip, remotes })
+}
+
+function assertCommitHash(value) {
+  if (typeof value !== 'string' || !COMMIT_HASH_RE.test(value)) throw new GitPanelError('提交哈希无效', 400)
+  return value
+}
+
+/** Resolve a (usually short) hash to the full commit id. */
+async function resolveCommit(repoRoot, value) {
+  const input = assertCommitHash(value)
+  const result = await runGit(repoRoot, ['rev-parse', '--verify', '--quiet', `${input}^{commit}`])
+  const hash = result.stdout.trim()
+  if (!result.ok || !hash) throw new GitPanelError('找不到该提交', 404)
+  return hash
+}
+
+async function readCommitParents(repoRoot, hash) {
+  const result = await runGit(repoRoot, ['rev-list', '--parents', '-n', '1', hash])
+  if (!result.ok) throw new GitPanelError('找不到该提交', 404)
+  const [commit, ...parents] = result.stdout.trim().split(/\s+/)
+  return { commit, parents }
+}
+
+/**
+ * Parse `git diff --name-status -z` output.
+ * Renames and copies carry two paths (source, then destination).
+ */
+export function parseNameStatus(text) {
+  const tokens = String(text || '').split('\0')
+  const files = []
+  for (let i = 0; i < tokens.length;) {
+    const code = tokens[i]
+    i += 1
+    if (!code) continue
+    const letter = code[0]
+    if (letter === 'R' || letter === 'C') {
+      const from = tokens[i] ?? ''
+      const to = tokens[i + 1] ?? ''
+      i += 2
+      if (!to) continue
+      files.push({ path: to, origPath: from, status: letter })
+    } else {
+      const filePath = tokens[i] ?? ''
+      i += 1
+      if (!filePath) continue
+      files.push({ path: filePath, status: letter === 'B' || letter === 'X' ? 'M' : letter })
+    }
+  }
+  return files
+}
+
+/**
+ * Files changed by one commit, compared with its first parent. Root commits
+ * list their whole tree; merge commits show what the merge introduced
+ * relative to the branch it was merged into, which is what a reviewer expects
+ * to see under the merge commit.
+ * @param {string} workspaceRoot - Session workspace directory.
+ * @param {{ hash: string }} request
+ */
+export async function readCommitFiles(workspaceRoot, request = {}) {
+  const { repoRoot } = await resolveRepository(workspaceRoot)
+  const hash = await resolveCommit(repoRoot, request.hash)
+  const { parents } = await readCommitParents(repoRoot, hash)
+  const args = parents.length > 0
+    ? ['diff', '--no-color', '--no-ext-diff', '--name-status', '-z', '-M', parents[0], hash, '--']
+    : ['diff-tree', '--root', '--no-commit-id', '--name-status', '-r', '-z', '-M', hash]
+  const result = await gitOk(repoRoot, args)
+  const files = parseNameStatus(result.stdout)
+  files.sort((a, b) => a.path.localeCompare(b.path))
+  return { hash, files }
+}
+
+/**
+ * Unified diff of one file inside a commit. Like `readFileDiff`, the result
+ * has the same shape so the panel can reuse its split / inline / raw views.
+ * @param {string} workspaceRoot - Session workspace directory.
+ * @param {{ hash: string, path: string, oldPath?: string, full?: boolean }} request
+ */
+export async function readCommitFileDiff(workspaceRoot, request = {}) {
+  const { repoRoot } = await resolveRepository(workspaceRoot)
+  const hash = await resolveCommit(repoRoot, request.hash)
+  const rel = normalizeRepoPath(repoRoot, request.path)
+  const from = typeof request.oldPath === 'string' && request.oldPath
+    ? normalizeRepoPath(repoRoot, request.oldPath)
+    : null
+  const full = request.full === true
+  const unified = full ? '999999999' : '3'
+  const limit = full ? MAX_FULL_DIFF_LINES : MAX_DIFF_LINES
+  const { parents } = await readCommitParents(repoRoot, hash)
+  const common = ['--no-color', '--no-ext-diff', '--no-textconv', `--unified=${unified}`, '-M']
+  const args = parents.length > 0
+    ? ['diff', ...common, parents[0], hash, '--', rel]
+    : ['diff-tree', '--root', '--no-commit-id', '-p', ...common, hash, '--', rel]
+  if (from && from !== rel) args.push(from)
+  const result = await gitOk(repoRoot, args)
+  const text = result.stdout
+  if (!text.trim()) return { text: '', binary: false, additions: 0, deletions: 0, truncated: false }
+  if (isBinaryDiffText(text)) return { text: '', binary: true, additions: 0, deletions: 0, truncated: false }
+  const stats = diffStats(text)
+  const clipped = truncateText(text, limit)
+  return {
+    text: clipped.text,
+    binary: false,
+    additions: stats.additions,
+    deletions: stats.deletions,
+    truncated: clipped.truncated,
+  }
 }
 
 /**
@@ -344,10 +538,8 @@ export async function readRepositoryStatus(workspaceRoot) {
   const { repoRoot, workspaceRoot: realWorkspace } = resolved
   const statusResult = await gitOk(repoRoot, ['status', '--porcelain=v2', '-z', '--branch', '--untracked-files=all'])
   const parsed = parseStatus(statusResult.stdout)
-  let remotes = []
-  const remoteResult = await runGit(repoRoot, ['remote'])
-  if (remoteResult.ok) remotes = remoteResult.stdout.split('\n').map(s => s.trim()).filter(Boolean)
-  const log = await readLog(repoRoot)
+  const remotes = await readRemotes(repoRoot)
+  const logPage = await readLog(repoRoot, { remotes })
   const files = parsed.files.map((file) => ({
     ...file,
     absPath: absoluteOf(repoRoot, file.path),
@@ -361,7 +553,8 @@ export async function readRepositoryStatus(workspaceRoot) {
     branch: { ...parsed.branch, detached: parsed.detached },
     files,
     remotes,
-    log,
+    log: logPage.commits,
+    logHasMore: logPage.hasMore,
     counts: {
       staged: files.filter(f => f.staged && !f.conflict).length,
       unstaged: files.filter(f => f.unstaged && !f.conflict).length,
@@ -822,6 +1015,20 @@ export function createHandler(ctx) {
           sendJson(res, 200, { ok: true, data: await readFileDiff(workspaceRoot, { path: body.path, staged: body.staged === true, full: body.full === true }) })
           return
         }
+        case 'commits': {
+          sendJson(res, 200, { ok: true, data: await readCommits(workspaceRoot, { limit: body.limit, skip: body.skip }) })
+          return
+        }
+        case 'commit-files': {
+          sendJson(res, 200, { ok: true, data: await readCommitFiles(workspaceRoot, { hash: body.hash }) })
+          return
+        }
+        case 'commit-diff': {
+          sendJson(res, 200, { ok: true, data: await readCommitFileDiff(workspaceRoot, {
+            hash: body.hash, path: body.path, oldPath: body.oldPath, full: body.full === true,
+          }) })
+          return
+        }
         case 'text': {
           sendJson(res, 200, { ok: true, data: await readFileText(workspaceRoot, { path: body.path, source: body.source }) })
           return
@@ -897,4 +1104,9 @@ export function apply(ctx) {
     auth: 'required',
     handler: (req, res) => handler(req, res),
   }), 'dsh-git: /dsh-git route')
+  // The bundle ships its own settings section; tell Settings not to synthesize
+  // a second automatic page for the same Host entry.
+  ctx.inject(['settings'], (scope) => {
+    scope.effect(() => scope.settings.configure({ auto: false }, ctx.fiber), 'dsh-git: settings presentation')
+  })
 }
